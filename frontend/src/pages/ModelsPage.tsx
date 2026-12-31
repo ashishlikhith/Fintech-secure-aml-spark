@@ -30,7 +30,7 @@ const CURVE_SERIES: Array<{ key: string; label: string; color: string }> = [
 export function ModelsPage() {
   const [data, setData] = useState<ModelsResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [tab, setTab] = useState<ModelTab>('hi')
+  const [tab, setTab] = useState<ModelTab>('six')
   const [sliceDim, setSliceDim] = useState('pay_fmt')
 
   useEffect(() => {
@@ -220,9 +220,9 @@ export function ModelsPage() {
         <div className="tab-bar" role="tablist" aria-label="Model Lab sections">
           {(
             [
+              { id: 'six', label: '6-Dataset Stress Test' },
               { id: 'hi', label: 'HI-Medium v1 & v2' },
               { id: 'slices', label: 'Slices & Blind Spots' },
-              { id: 'six', label: '6-Dataset Stress Test' },
             ] as Array<{ id: ModelTab; label: string }>
           ).map((t) => (
             <button key={t.id} type="button" className={`tab-btn ${tab === t.id ? 'active' : ''}`} onClick={() => setTab(t.id)}>
@@ -232,6 +232,29 @@ export function ModelsPage() {
           ))}
         </div>
       </div>
+
+      <section className="kpi-strip cols-4" aria-label="Key model upgrade highlights">
+        <div className="kpi-cell">
+          <span className="kpi-label">HI-Medium v1 -&gt; v2</span>
+          <span className="kpi-value accent">0.6354</span>
+          <span className="kpi-note">630.9× lift · F1 0.6475 -&gt; 0.6528</span>
+        </div>
+        <div className="kpi-cell">
+          <span className="kpi-label">SAML-D Zero-Shot</span>
+          <span className="kpi-value positive">0.3680</span>
+          <span className="kpi-note">Up from 0.0465 (7.9× jump)</span>
+        </div>
+        <div className="kpi-cell">
+          <span className="kpi-label">SAML-D Structuring</span>
+          <span className="kpi-value positive">76.7%</span>
+          <span className="kpi-note">Top 1% recall (was 16.0%)</span>
+        </div>
+        <div className="kpi-cell">
+          <span className="kpi-label">BankSim Anomaly</span>
+          <span className="kpi-value">0.5578</span>
+          <span className="kpi-note">ROC 0.9896 · drops 22 dead cols</span>
+        </div>
+      </section>
 
       {tab === 'hi' && (
         <>
@@ -533,10 +556,10 @@ export function ModelsPage() {
               </div>
               <div className="chart-box tall">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data.saml_typologies.slice(0, 12)} layout="vertical" margin={{ top: 4, right: 14, left: 6, bottom: 0 }}>
+                  <BarChart data={data.saml_typologies.slice(0, 12)} layout="vertical" margin={{ top: 4, right: 14, left: 10, bottom: 0 }}>
                     <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3" horizontal={false} />
                     <XAxis type="number" domain={[0, 100]} tick={{ fill: 'var(--chart-axis)', fontSize: 11 }} tickFormatter={(v) => `${v}%`} />
-                    <YAxis type="category" dataKey="typology" width={132} tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} />
+                    <YAxis type="category" dataKey="typology" width={158} tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} />
                     <Tooltip formatter={(v: unknown) => `${Number(v).toFixed(1)}%`} />
                     <Legend wrapperStyle={{ fontSize: 11 }} />
                     <Bar dataKey="v1_recall_pct" name="v1 42f" fill="var(--chart-4)" radius={[0, 2, 2, 0]} />

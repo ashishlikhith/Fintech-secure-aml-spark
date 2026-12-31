@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, Play, UploadCloud } from 'lucide-react'
-import { api, fmtFixed, fmtInt } from '../api'
+import { AlertCircle, CheckCircle2, Download, Eye, FileSpreadsheet, Play, UploadCloud } from 'lucide-react'
+import { api, fmtFixed, fmtInt, fmtUsd } from '../api'
 import { RouteTag } from '../components/Badges'
-import type { ScorerJob } from '../types'
+import type { AlertItem, ScorerJob } from '../types'
 
 const FIELD_DEFS: Array<{ key: string; label: string; required?: boolean; hint: string }> = [
   { key: 'from_acct', label: 'Sender Account', required: true, hint: 'Origin account / customer ID' },
@@ -48,6 +48,27 @@ export function ScorerPage() {
   const [activeJob, setActiveJob] = useState<ScorerJob | null>(null)
   const [previewLane, setPreviewLane] = useState<'primary' | 'anomaly'>('primary')
   const [laneTable, setLaneTable] = useState<{ columns: string[]; rows: Array<Array<string | number | null>> } | null>(null)
+  const [showSample, setShowSample] = useState(false)
+  const [sampleAlerts, setSampleAlerts] = useState<AlertItem[]>([])
+  const [loadingSample, setLoadingSample] = useState(false)
+
+  const toggleSamplePreview = async () => {
+    if (showSample) {
+      setShowSample(false)
+      return
+    }
+    setShowSample(true)
+    if (sampleAlerts.length > 0) return
+    setLoadingSample(true)
+    try {
+      const res = await api.alerts({ page: 1, page_size: 10, sort: 'raw_score', order: 'desc' })
+      setSampleAlerts(res.items.slice(0, 5))
+    } catch {
+      // ignore preview error
+    } finally {
+      setLoadingSample(false)
+    }
+  }
 
   const refreshJobs = useCallback(async () => {
     try {
@@ -136,7 +157,90 @@ export function ScorerPage() {
             PSI drift inspection, and automated 4-way model routing.
           </p>
         </div>
+        <div className="header-actions">
+          <button type="button" className={`btn ${showSample ? 'btn-primary' : ''}`} onClick={toggleSamplePreview}>
+            <Eye size={14} />
+            {showSample ? 'Hide Sample Output' : 'Preview Sample Output'}
+          </button>
+        </div>
       </div>
+
+      {/* Guided 3-Step Indicator */}
+      {(() => {
+        const step = activeJob?.status === 'completed' ? 3 : pendingUpload || activeJob ? 2 : 1
+        return (
+          <div className="guided-steps" aria-label="CSV scoring workflow steps">
+            <div className={`guided-step ${step === 1 ? 'active' : 'done'}`}>
+              <span className="guided-step-badge">{step > 1 ? '✓' : '1'}</span>
+              <div>
+                <div style={{ fontSize: 13 }}>Upload CSV</div>
+                <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>4 MB chunked stream · up to 3 GB</div>
+              </div>
+            </div>
+            <div className={`guided-step ${step === 2 ? 'active' : step > 2 ? 'done' : ''}`}>
+              <span className="guided-step-badge">{step > 2 ? '✓' : '2'}</span>
+              <div>
+                <div style={{ fontSize: 13 }}>Map &amp; Auto-Route</div>
+                <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Auto-detect headers + PSI drift check</div>
+              </div>
+            </div>
+            <div className={`guided-step ${step === 3 ? 'active' : ''}`}>
+              <span className="guided-step-badge">3</span>
+              <div>
+                <div style={{ fontSize: 13 }}>Review &amp; Export</div>
+                <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Primary + anomaly lane CSV downloads</div>
+              </div>
+            </div>
+          </div>
+        )
+      })()}
+
+      {/* Real Sample Output Preview */}
+      {showSample && (
+        <section className="surface-flush">
+          <div className="surface-header">
+            <div>
+              <h2 className="section-title">Sample Scored Output (Top 5 Held-Out HI-Medium Alerts)</h2>
+              <p className="section-caption">Shows exact output fields, scores, and top TreeSHAP reason before you upload a CSV</p>
+            </div>
+            <span className="tag tag-accent mono">Real test_alerts.parquet</span>
+          </div>
+          <div className="table-wrap">
+            {loadingSample ? (
+              <div style={{ padding: 20 }}><div className="skeleton" style={{ height: 32 }} /></div>
+            ) : (
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th className="num">tx_id</th>
+                    <th>ts</th>
+                    <th>sender -&gt; receiver</th>
+                    <th>fmt</th>
+                    <th className="num">amt_usd</th>
+                    <th className="num">risk_score</th>
+                    <th>top_reason</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sampleAlerts.map((a) => (
+                    <tr key={a.tx_id}>
+                      <td className="num">{a.tx_id}</td>
+                      <td className="mono" style={{ fontSize: 11.5 }}>{a.ts.replace('T', ' ').slice(0, 16)}</td>
+                      <td className="mono" style={{ fontSize: 11.5 }}>{a.sender_key} -&gt; {a.receiver_key}</td>
+                      <td>{a.pay_fmt}</td>
+                      <td className="num">{fmtUsd(a.amt_usd)}</td>
+                      <td className="num" style={{ fontWeight: 500, color: 'var(--critical)' }}>{a.raw_score.toFixed(4)}</td>
+                      <td style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                        {a.top_reasons[0] ? `${a.top_reasons[0].label} (+${a.top_reasons[0].shap.toFixed(2)})` : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </section>
+      )}
 
       {error && (
         <div className="callout critical">

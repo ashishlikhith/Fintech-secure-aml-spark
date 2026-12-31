@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react'
 import { ErrorBoundary } from './ErrorBoundary'
+import { ScrollProgressBar } from './ShowcaseSections'
 import type { ThemeMode } from '../types'
 
 interface NavEntry {
@@ -22,21 +23,21 @@ interface NavEntry {
   label: string
   icon: typeof Activity
   badge?: string
-  group: 'Operations' | 'Intelligence' | 'System'
+  group: 'Discover' | 'Workbench'
 }
 
 const NAV_ITEMS: NavEntry[] = [
-  { to: '/', label: 'Overview', icon: Activity, group: 'Operations' },
-  { to: '/alerts', label: 'Alert Triage', icon: AlertTriangle, badge: '30k', group: 'Operations' },
-  { to: '/investigate', label: 'Case Investigation', icon: GitBranch, group: 'Operations' },
-  { to: '/models', label: 'Models & Benchmarks', icon: TrendingUp, badge: '6 ds', group: 'Intelligence' },
-  { to: '/scorer', label: 'Live CSV Scorer', icon: FileSpreadsheet, badge: '3 GB', group: 'Intelligence' },
-  { to: '/sql', label: 'SQL Explorer', icon: Database, group: 'System' },
-  { to: '/methodology', label: 'Methodology & Guide', icon: BookOpen, group: 'System' },
+  { to: '/', label: 'Home & Proof', icon: Activity, group: 'Discover' },
+  { to: '/models', label: 'Models & Benchmarks', icon: TrendingUp, badge: '6 ds', group: 'Discover' },
+  { to: '/scorer', label: 'Live CSV Scorer', icon: FileSpreadsheet, badge: '3 GB', group: 'Workbench' },
+  { to: '/alerts', label: 'Alert Triage', icon: AlertTriangle, badge: '30k', group: 'Workbench' },
+  { to: '/investigate', label: 'Case Investigation', icon: GitBranch, group: 'Workbench' },
+  { to: '/sql', label: 'SQL Explorer', icon: Database, group: 'Workbench' },
+  { to: '/methodology', label: 'Methodology', icon: BookOpen, group: 'Workbench' },
 ]
 
 const PAGE_LABELS: Record<string, string> = {
-  '/': 'Overview',
+  '/': 'Meridian AML · Home & Proof',
   '/alerts': 'Alert Triage Queue',
   '/investigate': 'Case Investigation',
   '/models': 'Model Lab & 6-Dataset Benchmark',
@@ -69,10 +70,11 @@ export function AppShell({ theme, onToggleTheme, children }: AppShellProps) {
 
   const activeBase = location.pathname.startsWith('/investigate') ? '/investigate' : location.pathname
   const crumbTitle = PAGE_LABELS[activeBase] ?? 'Workspace'
-  const groups: Array<NavEntry['group']> = ['Operations', 'Intelligence', 'System']
+  const groups: Array<NavEntry['group']> = ['Discover', 'Workbench']
 
   return (
     <div className="app-shell">
+      <ScrollProgressBar />
       <div
         className={`mobile-backdrop ${drawerOpen ? 'open' : ''}`}
         onClick={() => setDrawerOpen(false)}
