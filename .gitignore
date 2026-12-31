@@ -1,6 +1,13 @@
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.venv/
 data/*.csv
+data/*.parquet
+data/*.duckdb
+data/*.duckdb.wal
+data/*.db
+data/*.sqlite
+data/processed/
 artifacts/
-data/*.csv
-artifacts/
+*.tmp

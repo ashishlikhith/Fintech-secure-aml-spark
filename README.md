@@ -1,445 +1,121 @@
-# Fintech Secure AML Spark
+# Fintech Secure AML Analytics
 
-A local PySpark batch-analytics project for exploring simulated anti-money
-laundering (AML) transactions. It demonstrates data preparation, Spark SQL,
-imbalanced binary classification, chronological model evaluation, and result
-visualization using IBM's AMLSim HI-Small dataset.
+End-to-end anti-money laundering (AML) detection and investigation pipeline built on the **full IBM AMLSim HI-Medium dataset** (**31,898,238** raw rows / **31,898,218** unique transactions, zero sampling) using **DuckDB + Parquet + XGBoost / LightGBM / scikit-learn + exact TreeSHAP**.
 
-> **Important:** AMLSim data is simulated. A positive label or model prediction
-> is not proof of money laundering, and this project is not a production
-> banking, real-time monitoring, or automated decision system.
+> **Scope note:** IBM AMLSim data is synthetic. Positive labels and model scores represent simulated laundering patterns, not real-world criminal evidence or a production banking system.
+>
+> The previous PySpark prototype (`HI-Small`, 500k sample, 3 features) is archived under the `spark-legacy` git tag.
 
-## Project overview
-
-The pipeline reads the source transaction CSV, creates a reproducible
-class-stratified sample of 500,000 rows, cleans and prepares the data, and
-compares three Spark ML classifiers. It also runs seven Spark SQL examples and
-saves metrics, query results, and eight visualizations.
-
-At a high level:
+## Architecture
 
 ```text
-IBM AMLSim CSV
-      |
-      v
-Exact-size stratified sample (500,000 rows, seed 42)
-      |
-      v
-Parse, validate, and prepare transaction columns
-      |
-      +---------------------> Spark SQL summaries and pattern queries
-      |
-      v
-Chronological train / validation / test splits
-      |
-      v
-Decision tree | Random forest | Gradient-boosted trees
-      |
-      v
-Test metrics, CSV files, and visualizations
+HI-Medium_Trans.csv (2.9 GB, 31.9M rows)
+        │
+        ▼  pipeline/ingest.py (DuckDB)
+Deduplicate (20 dupes dropped) + validate + train-only FX table (15 currencies)
+  ├── data/processed/transactions.parquet   (1.0 GB, integer-encoded, USD-normalized)
+  ├── data/processed/accounts.parquet       (26 MB, 2,077,023 unique accounts)
+  └── artifacts/metrics/{fx_rates,eda_overview}.json
+        │
+        ▼  pipeline/features.py (DuckDB SQL windows & ASOF joins)
+42 strictly causal behavioral & graph-motif features (zero future leakage)
+  └── data/processed/features.parquet       (1.6 GB, ZSTD compressed)
+        │
+        ▼  pipeline/train.py (5 models, dual chronological holdouts)
+Train: Sep 1–11 (21.15M) | Val: Sep 12–13 (3.86M) | Test Normal: Sep 14–16 (6.88M) | Tail Stress: Sep 17–28 (6,987)
+  ├── artifacts/models/       (2.7 MB: XGBoost, LightGBM, RF, SGD-LR, calibrators, schema)
+  ├── artifacts/metrics/      (228 KB: summary, curves, slices, TreeSHAP global)
+  ├── artifacts/alerts/       (2.3 MB: top 30,000 explained alerts with SHAP reason codes)
+  └── data/aml.duckdb         (1.3 MB: persistent DuckDB views + precomputed summary tables)
 ```
 
-## Requirements
+## Key Dataset Findings (All 31.9M Rows)
 
-- Python with a working Java installation compatible with Apache Spark 3.5.
-- The Python packages in `requirements.txt`.
-- The original AMLSim HI-Small transaction CSV.
-- A desktop Matplotlib backend to display charts during the normal run.
+- **Class imbalance:** 35,230 positives (**0.1104%**) across 2,077,023 accounts and 122,391 sender / 62,855 receiver banks.
+- **Data quality:** 0 invalid timestamps, amounts, labels, or blank keys; 20 exact duplicates (0 laundering) removed.
+- **Simulator tail shift:**
+  - `Sep 1–16` (normal traffic): **31,891,251** rows, **31,346** positives (**0.0983%**).
+  - `Sep 17–28` (tail): **6,987** rows, **4,084** positives (**58.45%**).
+  - Evaluating on both holdouts keeps normal-traffic metrics honest.
+- **Channel & currency structure:**
+  - `ACH` carries **87.3%** of laundering (`30,746 / 35,230`, rate `0.7948%`). `Reinvestment` (`1.95M`) is 100% self-transfers (0 positives); `Wire` (`1.12M`) has 0 positives.
+  - All 485,137 cross-currency rows have 0 positives. Fixed FX rates recovered strictly from train (`ts < 2022-09-12`) normalize all 15 currencies to USD before structuring features (`$1k–$50k USD` holds **84.1%** of positives).
+  - Cross-bank transfers represent **99.0%** of positives (`0.1199%` vs. `0.0122%` same-bank).
 
-The project does not install or change Python, Java, PySpark, Apache Spark, or
-Spark Shell. The core dependency versions are:
+## Benchmark Results (Unseen Chronological Holdouts)
 
-- `pyspark==3.5.9`
-- `matplotlib>=3.7,<4`
-- `pandas>=2,<3`
-- `seaborn>=0.13,<1`
+All models trained on **100% of `Sep 1–11` (`21,149,134` rows)** with unweighted, naturally calibrated objectives; thresholds selected strictly on `Sep 12–13` validation F1; evaluated untouched on **`Sep 14–16` (`6,883,233` normal rows, `6,932` positives, `0.1007%` prevalence)** and **`Sep 17–28` (`6,987` tail rows, `58.45%` prevalence)**.
 
-## Setup and run
+| Model | Normal PR-AUC | Lift vs. Prev | ROC-AUC | F1 | Precision | Recall | P@1000 | Brier (cal) | Tail PR-AUC |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `rule_ach_cross_bank` | 0.0067 | 6.6× | 0.8682 | 0.0152 | 0.0077 | 0.8412 | 0.0060 | 0.00100 | 0.9019 |
+| `lightgbm_rf` (100 trees) | 0.1534 | 152.3× | 0.9136 | 0.3141 | 0.2059 | 0.6620 | 0.1230 | 0.00087 | 0.8785 |
+| `logistic_regression` (SGD) | 0.4641 | 460.8× | 0.9639 | 0.4844 | 0.5307 | 0.4455 | 0.9670 | 0.00070 | 0.9513 |
+| `lightgbm_gbdt` (218 iters) | 0.5937 | 589.6× | 0.9806 | 0.6313 | 0.8028 | 0.5202 | 0.9660 | 0.00053 | 0.9839 |
+| **`xgboost_gbdt` v1 (42f)** | **0.6322** | **627.7×** | **0.9888** | **0.6475** | **0.8557** | **0.5208** | **1.0000** | **0.00051** | **0.9871** |
+| **`hi_full_v2` (53f)** | **0.6354** | **630.9×** | **0.9888** | **0.6528** | **0.8581** | **0.5268** | **0.9980** | — | **0.9870** |
 
-From the repository root, install the Python dependencies in your chosen
-environment:
+- **Top TreeSHAP drivers (`xgboost_gbdt`):** payment format (`ACH`), new sender→receiver pair (`pair_prior_tx` / `pair_secs_prev_tx`), sender 1h/24h velocity, `$9k–$10k` structuring count (24h), sender fan-out & historical mean, reciprocal reverse transfers (`B→A`), payment format switching, log USD amount, and receiver fan-in.
+- **Known gap surfaced by slice analysis:** At the single global threshold, recall is strong on `ACH` (`61.3%` v1 / `62.0%` v2) and regular accounts (`60.6%` v1 / `61.3%` v2), while non-ACH channels (`hi_non_ach_v2` ranks at `ROC=0.945`, `PR=0.0043`, kept as a separate optional lane) and bank `070` hub accounts (`>=1k prior tx`, `hi_hub_v2` `ROC=0.511`, `1.0×` lift — hard data ceiling without KYC context) remain muted at global cutoffs.
 
-```powershell
-python -m pip install -r requirements.txt
+## v2 Cross-Dataset Stress Tests (`SAML-D` & `PaySim`)
+
+Cross-dataset benchmarks exposed format overfitting, threshold miscalibration under shift, simulator-inverted graph signals (making naive pooling drop `HI-Medium` `0.571 → 0.070`), and collapse on one-time senders (`PaySim`: `99.85%` single-tx senders). v2 adds 11 strictly causal universal features (rolling 24h inflow/outflow pass-through, 2-hop fan-in, burst ratios, receiver smurfing), a de-shortcutted 40-feature invariant model (`universal_hi_invariant`), an active-feature unsupervised anomaly ensemble, and a label-free readiness/PSI router with rank-budget alerting.
+
+| Cross-Dataset Benchmark (zero labels from target) | v1 Baseline | v2 Result |
+|---|---:|---:|
+| `HI-Medium` universal (no schema cols) | `PR=0.5713`, `F1=0.5904` (`36f`) | **`PR=0.5990`**, **`F1=0.6124`** (`47f`) |
+| `SAML-D` zero-shot (from `HI-Medium`) | `42f`: `PR=0.0465` (`P@1000=0.102`)<br>`u36`: `PR=0.2628` (`P@1000=0.463`) | **`invariant 40f`: `PR=0.3680`** (`316.4×` lift, `P@100=1.000`, `P@1000=0.607`) |
+| `PaySim` zero-shot (0 labels) | `42f`: `ROC=0.2897`<br>`v1 IF`: `ROC=0.7607` | **`active_ens`: `ROC=0.7671`** (auto-dropped 28 dead sender/pair columns) |
+
+Label-free router verification:
+- `HI-Medium` → `full_hi_with_specialists` (`0.0%` unseen formats, `PSI=0.349`, `tail_drop=True`)
+- `SAML-D` → `universal_invariant_transfer` (`36.53%` unseen formats, `PSI=0.901`, `tail_drop=False`)
+- `PaySim` → `sparse_anomaly_fallback` (`99.85%` 1-tx senders, `PSI=4.966`, `tail_drop=True`)
+
+## Setup & Commands
+
+```bash
+# Install dependencies (Python 3.12+)
+uv venv .venv --python 3.12
+uv pip install --python .venv/bin/python -r requirements.txt
+
+# Place HI-Medium_Trans.csv at data/HI-Medium_Trans.csv, then run v1:
+.venv/bin/python -m pipeline.ingest
+.venv/bin/python -m pipeline.features
+.venv/bin/python -m pipeline.train --step baselines
+.venv/bin/python -m pipeline.train --step lightgbm
+.venv/bin/python -m pipeline.train --step xgboost
+.venv/bin/python -m pipeline.train --step eval
+
+# Run v2 extra features, drift stats, training, and cross-dataset evaluation:
+.venv/bin/python -m pipeline.features_v2 --dataset hi_medium
+.venv/bin/python -m pipeline.train_v2 --step stats
+.venv/bin/python -m pipeline.train_v2 --step primary
+.venv/bin/python -m pipeline.train_v2 --step specialists
+.venv/bin/python -m pipeline.train_v2 --step universal
+.venv/bin/python -m pipeline.train_v2 --step invariant
+.venv/bin/python -m pipeline.train_v2 --step eval
+
+# Score any new CSV using a JSON column map:
+.venv/bin/python -m pipeline.score_external --name my_dataset --csv path/to/file.csv --map-json map.json
+
+# Run unit tests (strict future-leakage causality, router, anomaly, rank budget):
+.venv/bin/python -m pytest -v tests/test_pipeline.py
 ```
 
-Place the original dataset at:
-
-```text
-data\HI-Small_Trans.csv
-```
-
-Then run:
-
-```powershell
-python main.py
-```
-
-The program creates the sample at
-`data\HI-Small_Trans_sample_500000.csv` and writes run outputs under
-`artifacts\hi-small-500k\`. It does not edit the original dataset.
-
-The normal run displays each of the eight charts in sequence. Close a chart
-window to continue to the next one. On Windows, a Tk installation with
-Matplotlib's `TkAgg` backend is supported. If the selected backend is not a
-desktop-window backend, the program stops with an actionable error rather than
-silently skipping the interactive charts.
-
-To show existing plots without rerunning Spark or training the models:
-
-```powershell
-python main.py --show-saved-plots
-```
-
-This option expects all eight PNG files to already exist in the output
-directory.
-
-## Data and preparation
-
-The input is the IBM AMLSim HI-Small transaction CSV. The reader locates the
-required columns by header name and explicitly handles the dataset's two
-columns both named `Account`.
-
-### Sampling
-
-The pipeline first counts the source rows and the two AML label classes. It
-then selects an exact-size sample of 500,000 labeled rows while preserving the
-source class proportions as closely as integer row counts allow. The
-class-specific row selection uses seed `42` for reproducibility. The output is
-written separately from the original, and its row count and class counts are
-verified before replacing the sample file.
-
-The source dataset must contain at least 500,000 validly labeled rows and both
-label classes. If it does not, the run fails with an explicit error.
-
-### Cleaning and derived columns
-
-The data preparation code:
-
-- Parses supported timestamp formats.
-- Converts the amount paid to a numeric value.
-- Combines bank and account values into sender and receiver IDs, for example
-  `bank:account`.
-- Generates a deterministic SHA-256 transaction ID from the source row.
-- Removes records with an invalid timestamp, missing account or payment type,
-  invalid or negative amount, or a label other than `0` or `1`.
-- Adds `is_near_threshold`, equal to 1 when the amount paid is at least 9,000
-  and less than 10,000, and 0 otherwise.
-
-The amount range is a simple demonstration feature; it should not be presented
-as a universal or regulatory AML threshold.
-
-## Spark processing and SQL
-
-The application creates a local Spark session using `local[2]`, two default
-parallel workers, and eight SQL shuffle partitions. Prepared transactions and
-model prediction data are cached on disk where appropriate. The main pipeline
-releases its cached transaction data and stops Spark in a `finally` block.
-
-The cleaned data is registered as a temporary Spark SQL view named
-`transactions`. The seven queries in `spark_sql.py` demonstrate:
-
-1. High-value transactions with `SELECT`, `WHERE`, sorting, and `LIMIT`.
-2. Active senders with `GROUP BY`, `HAVING`, `COUNT`, and `SUM`.
-3. Distinct payment types.
-4. Transaction count, sum, average, minimum, and maximum.
-5. A join between transactions and a sender-account summary.
-6. Payment-format pattern matching with `LIKE` wildcards.
-7. AML-positive counts and rates by payment type.
-
-Each query's name and result count are printed, the first ten rows are shown,
-and the complete query result is saved as a CSV under `artifacts\hi-small-500k\sql\`.
-
-## Modeling and evaluation
-
-### Features
-
-The models use only these three input features:
-
-- `amount`
-- `is_near_threshold`
-- `payment_type_index`
-
-The payment-format index is learned from the training split only. The
-transaction timestamp, sender and receiver IDs, transaction ID, and target
-label are not model inputs. The label is used as the binary classification
-target. The training data also supplies the class weights used to account for
-the imbalanced classes.
-
-### Chronological splits
-
-The pipeline calculates timestamp quantiles and creates approximately:
-
-- 60% earliest transactions for training.
-- The next 20% for validation.
-- The latest 20% for testing.
-
-Repeated timestamps can affect the exact row percentages at a cutoff. The
-pipeline reports the actual counts and positive-label prevalence for each
-split. It deliberately does not stratify these chronological splits: a change
-in AML-positive rate across time is retained and reported as possible temporal
-distribution shift.
-
-### Classifiers and threshold selection
-
-The three Spark ML classifiers are:
-
-- `DecisionTreeClassifier` (maximum depth 4).
-- `RandomForestClassifier` (8 trees, maximum depth 4).
-- `GBTClassifier` (5 iterations, maximum depth 3).
-
-All use seed `42` and training-derived class weights. Each model independently
-selects a probability threshold that maximizes F1 on the validation split.
-That threshold is then applied to the model's future test predictions for
-confusion counts, accuracy, precision, recall, and F1. PR-AUC and ROC-AUC are
-calculated from the model's continuous test probability scores.
-
-The test data is not used to select the threshold. Different models can select
-different thresholds and make different numbers of false-positive and
-false-negative predictions. Identical metrics, if they occur, are not changed
-to force a difference.
-
-### Metric interpretation
-
-- **Precision:** Of the transactions flagged, what fraction are positive
-  labels? Low precision means many alerts are false positives.
-- **Recall:** Of the positive labels, what fraction were flagged? Low recall
-  means more positive cases were missed.
-- **F1:** The harmonic mean of precision and recall at the selected threshold.
-- **PR-AUC:** The area under the precision-recall curve. It is particularly
-  informative for rare positive classes; compare it with the test-set positive
-  prevalence.
-- **ROC-AUC:** The area under the receiver operating characteristic curve.
-  It measures ranking across thresholds and can look strong even when
-  precision is low for a rare class.
-- **Accuracy:** The fraction of all rows classified correctly. It can be
-  misleading when almost all rows are negative.
-- **TP, TN, FP, FN:** True positives, true negatives, false positives, and
-  false negatives at the selected validation threshold.
-
-Threshold choice is an operational trade-off. A higher recall can come with
-more false alerts; an alerting process needs to consider investigation
-capacity and the relative cost of missed and unnecessary reviews.
-
-## Saved example results
-
-The checked-in example output in `artifacts\hi-small-500k\model_metrics.csv`
-contains the following test metrics. In that run, the test set has 100,389
-transactions, of which 195 (about 0.19%) are AML-positive.
-
-| Model | Accuracy | Precision | Recall | F1 | PR-AUC | ROC-AUC |
-|---|---:|---:|---:|---:|---:|---:|
-| Decision tree | 0.8947 | 0.0170 | 0.9385 | 0.0335 | 0.0165 | 0.9129 |
-| Random forest | 0.9805 | 0.0472 | 0.4718 | 0.0857 | 0.0315 | 0.9428 |
-| Gradient-boosted trees | 0.9639 | 0.0332 | 0.6256 | 0.0631 | 0.0291 | 0.9368 |
-
-For this saved run, the random forest has the highest F1, precision, and
-PR-AUC, while the decision tree has the highest recall. The decision tree's
-high recall comes with substantially lower precision. The results illustrate
-why accuracy or ROC-AUC alone is not enough for a rare-event detection task.
-The PR-AUC baseline is roughly the positive prevalence (about 0.0019), so
-PR-AUC should be interpreted in that context.
-
-These are example results from one saved run, not a performance guarantee.
-Sampling, the source data, temporal distribution shift, and modeling choices
-all affect the measured results. Re-run the pipeline to generate a new
-sample/output from the available source data.
-
-## Output files
-
-By default, generated outputs are placed under
-`artifacts\hi-small-500k\`:
-
-- `model_metrics.csv` — one test metrics row per classifier, including
-  threshold and confusion counts.
-- `aml_class_distribution.png` — label counts and percentages.
-- `correlation_heatmap.png` — correlation of the two numeric preparation
-  columns, `amount` and `is_near_threshold`.
-- `precision_recall_curves.png` — test precision-recall curves.
-- `roc_curves.png` — test ROC curves and chance baseline.
-- `top10_feature_importance.png` — Random Forest feature importances. There
-  are only three model features, so this plot displays at most three.
-- `model_comparison.png` — accuracy, PR-AUC, and ROC-AUC.
-- `precision_recall_f1_comparison.png` — precision, recall, and F1.
-- `confusion_matrices.png` — test confusion counts at each model's selected
-  threshold.
-- `sql\*.csv` — the seven Spark SQL query results.
-
-The curves, confusion matrices, and threshold-based metrics all use the
-chronological test split. The correlation plot is descriptive, not causal.
-
-## Project files
-
-- `main.py` — command-line entry point and end-to-end orchestration.
-- `data_processing.py` — source-column discovery, sampling, cleaning, and
-  feature creation.
-- `ml_models.py` — chronological splitting, model training, threshold
-  selection, metrics, and metrics CSV output.
-- `spark_sql.py` — seven SQL query definitions and execution.
-- `visualizations.py` — chart generation and display of saved charts.
-- `tests\test_pipeline.py` — tests using generated transaction data.
-- `requirements.txt` — Python dependencies.
-
-The source CSV, generated sample, and artifacts may be excluded from version
-control by `.gitignore`; provide the source CSV at the documented path before
-running the application.
-
-## Jupyter notebook workflow
-
-The repository includes
-[`notebooks/01_aml_spark_workflow.ipynb`](notebooks/01_aml_spark_workflow.ipynb),
-a single end-to-end notebook for presentation and experimentation. It imports
-the existing Python modules rather than copying their data preparation,
-feature engineering, SQL, or model-training logic. Run cells from top to
-bottom from the repository root in one kernel.
-
-The notebook defaults to reusing the existing 500,000-row sample, running all
-three existing model fits and seven SQL queries, and displaying fresh scores,
-bounded prediction previews, SQL result tables, and charts inline as their
-cells execute. It does not load stale saved metrics or plots. Run cells from
-top to bottom. Model training can take several minutes. Sampling is the only
-expensive processing stage disabled by default because the prepared sample
-already exists.
-
-Notebook-run metrics are written by the existing training helper into a
-temporary directory that is removed after training. SQL tables and charts are
-displayed directly in notebook outputs and are not written to project artifact
-files. The notebook shows a small prediction preview per model rather than
-dumping every test prediction; the full test scores and confusion counts are
-calculated by the existing evaluation logic. Transaction previews are also
-bounded to keep driver memory and notebook output manageable.
-
-### Install and launch on Windows
-
-Use the same Python environment that has the project dependencies installed.
-From PowerShell, change to the repository root:
-
-```powershell
-Set-Location D:\Projects\Fintech-secure-aml-spark
-```
-
-If Jupyter is not already installed in that environment, install it there
-without changing the project's `requirements.txt`:
-
-```powershell
-python -m pip install notebook ipykernel
-```
-
-Register that Python environment as a notebook kernel (one-time per
-environment), then launch JupyterLab from the repository root:
-
-```powershell
-python -m ipykernel install --user --name fintech-aml-spark --display-name "Python (Fintech AML Spark)"
-python -m jupyter lab
-```
-
-Open `notebooks\01_aml_spark_workflow.ipynb` and select the **Python (Fintech
-AML Spark)** kernel. The selected kernel must be the same environment in which
-PySpark and the other project dependencies are installed. The notebook uses
-the same local Spark settings as `main.py` and does not change Python, Java,
-Spark, or PySpark versions.
-
-The notebook locates the project by searching the current working directory
-and its parents for `main.py`; launching Jupyter from the repository root
-ensures imports and data paths resolve as documented. If the prepared sample
-is missing, provide `data\HI-Small_Trans.csv` and set `RUN_SAMPLING = True` in
-the configuration cell. `RUN_MODEL_TRAINING` and `RUN_SQL_QUERIES` default to
-`True`, so their live outputs appear when those cells run. Set either to
-`False` to skip that stage. Training uses local CPU, memory, and temporary
-disk. Run the final notebook cell to release cached transactions and stop
-Spark after exploration.
-
-### Regenerate the project report
-
-From the repository root, run:
-
-```powershell
-python reports\generate_report.py
-```
-
-This regenerates the editable DOCX and PDF under `reports\` using only the
-notebook's code cells and embedded outputs. It does not execute the notebook;
-rerun the notebook first if the report should reflect new results.
-
-The first notebook cell adds the discovered project root to Python's import
-path before importing the project modules. If the notebook is opened from a
-location outside the project tree (for example, a copied notebook attachment),
-set `AML_SPARK_PROJECT_DIR` to the repository root before launching Jupyter:
-
-```powershell
-$env:AML_SPARK_PROJECT_DIR = "D:\Projects\Fintech-secure-aml-spark"
-python -m jupyter lab
-```
-
-## Testing
-
-Run the generated-data tests from the repository root:
-
-```powershell
-python -m unittest discover -s tests -v
-```
-
-The tests cover exact and reproducible sampling, preservation of the input,
-cleaning and account-ID construction, feature behavior, SQL query execution,
-threshold and metric calculations, the three-model pipeline, plot generation,
-and the interactive-backend error.
-
-## Limitations and next steps
-
-This project is an educational prototype. It does not include streaming
-ingestion, a deployed service or API, model persistence, probability
-calibration, hyperparameter search, real-bank data validation, case management,
-human review, production monitoring, or a regulatory decision workflow. The
-three-feature design omits behavioral history, customer context, and account
-network structure. Simulated-data evaluation cannot establish real-world
-effectiveness.
-
-Reasonable next steps for a production-oriented research effort would include
-validating on appropriately governed real data, building richer temporal and
-network features, establishing simple baselines, testing stability across
-multiple time windows, calibrating and monitoring scores, and defining alert
-thresholds with investigators and compliance stakeholders. Any operational
-use would also require appropriate governance, privacy, security, and human
-review.
-
-## Interview-ready explanation
-
-> “I built a local PySpark batch pipeline around IBM's simulated AMLSim
-> HI-Small transaction data. It creates an exact-size, reproducible,
-> class-stratified sample, validates and prepares the transaction columns,
-> and adds a simple amount-range indicator. I use Spark SQL for transaction
-> summaries and pattern queries, then compare a decision tree, random forest,
-> and gradient-boosted tree. To better approximate future use, I split the data
-> chronologically into training, validation, and test periods. Each model
-> chooses its classification threshold on validation F1, and I report
-> precision, recall, F1, PR-AUC, ROC-AUC, and confusion counts on the future
-> test period. The key lesson is that AML labels are rare: accuracy and
-> ROC-AUC can look good even when precision is low, so the alert trade-off
-> matters. This is a prototype on simulated data, not a production AML
-> decision system.”
-
-### Common interview follow-ups
-
-**Why use a time-based split instead of a random split?**
-A time-based split better approximates training on past transactions and
-evaluating on later ones. It also makes changes in class prevalence visible
-instead of distributing them away through random stratification.
-
-**Why select a threshold instead of always using 0.5?**
-The default cutoff may not fit a rare-positive task or the desired balance
-between missed cases and false alerts. This project chooses each model's
-threshold using validation F1, then measures the result on a separate test
-period.
-
-**Which model is best?**
-There is no universal answer. In the saved example, the random forest has the
-best F1, precision, and PR-AUC, while the decision tree has higher recall.
-The right operating point depends on the cost of false positives and false
-negatives, as well as investigation capacity.
-
-**What would you improve?**
-I would add richer behavioral and graph-based features, establish baselines,
-evaluate across multiple time windows and governed real datasets, and
-investigate threshold calibration and alert workload. I would also add
-appropriate monitoring and a human-review process before considering any
-operational use.
+## Project Layout
+
+- `pipeline/config.py` — paths, chronological splits, DuckDB limits, v1 (42f) / v2 (53f) / universal (47f) / invariant (40f) schemas, human-readable labels.
+- `pipeline/ingest.py` — CSV header/duplicate-`Account` validation, dedup, train-only FX table, Parquet & EDA exporter.
+- `pipeline/features.py` — staged DuckDB SQL window & `ASOF JOIN` causal behavioral/graph features (v1).
+- `pipeline/features_v2.py` — companion 11 strictly causal universal features (rolling 24h inflow/outflow, 2-hop fan-in, burst ratios, receiver smurfing).
+- `pipeline/train.py` — resumable v1 per-model training, isotonic calibration, dual-holdout metrics, slices, TreeSHAP, alert export, `data/aml.duckdb`.
+- `pipeline/train_v2.py` — resumable v2 training for `hi_full_v2`, non-`ACH`/Hub specialists, `universal_hi_v2`, `universal_hi_invariant`, and v1-vs-v2 evaluation.
+- `pipeline/adapter.py` — canonical schema adapters for `SAML-D` and `PaySim` (dropping leaky columns).
+- `pipeline/anomaly.py` — active-feature `IsolationForest` + robust high-tail z-score unsupervised ensemble (separate anomaly lane).
+- `pipeline/router.py` — unsupervised readiness checker, PSI drift detector, tail-collapse detector, deterministic model router, rank-budget alerter.
+- `pipeline/cross_dataset_eval.py` — resumable cross-dataset experiments (zero-shot, unsupervised, universal, in-domain, naive multi-dataset pooling).
+- `pipeline/score_external.py` — generic CSV adapter, router, rank-budget scorer, and optional labeled evaluator for new datasets.
+- `pipeline/run_all.py` — end-to-end v1 CLI runner.
+- `tests/test_pipeline.py` — `pytest` suite (5 tests covering dedup, FX, v1 & v2 strict causality, 2-hop motifs, router, anomaly dead-column filtering, and tie-safe rank budgets).
