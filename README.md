@@ -58,20 +58,18 @@ All models trained on **100% of `Sep 1–11` (`21,149,134` rows)** with unweight
 - **Top TreeSHAP drivers (`xgboost_gbdt`):** payment format (`ACH`), new sender→receiver pair (`pair_prior_tx` / `pair_secs_prev_tx`), sender 1h/24h velocity, `$9k–$10k` structuring count (24h), sender fan-out & historical mean, reciprocal reverse transfers (`B→A`), payment format switching, log USD amount, and receiver fan-in.
 - **Known gap surfaced by slice analysis:** At the single global threshold, recall is strong on `ACH` (`61.3%` v1 / `62.0%` v2) and regular accounts (`60.6%` v1 / `61.3%` v2), while non-ACH channels (`hi_non_ach_v2` ranks at `ROC=0.945`, `PR=0.0043`, kept as a separate optional lane) and bank `070` hub accounts (`>=1k prior tx`, `hi_hub_v2` `ROC=0.511`, `1.0×` lift — hard data ceiling without KYC context) remain muted at global cutoffs.
 
-## v2 Cross-Dataset Stress Tests (`SAML-D` & `PaySim`)
+## v2 Cross-Dataset Stress Tests (6 Datasets, `55.2M` Rows)
 
-Cross-dataset benchmarks exposed format overfitting, threshold miscalibration under shift, simulator-inverted graph signals (making naive pooling drop `HI-Medium` `0.571 → 0.070`), and collapse on one-time senders (`PaySim`: `99.85%` single-tx senders). v2 adds 11 strictly causal universal features (rolling 24h inflow/outflow pass-through, 2-hop fan-in, burst ratios, receiver smurfing), a de-shortcutted 40-feature invariant model (`universal_hi_invariant`), an active-feature unsupervised anomaly ensemble, and a label-free readiness/PSI router with rank-budget alerting.
+Cross-dataset benchmarks exposed format overfitting, threshold miscalibration under shift, simulator-inverted graph signals (making naive pooling drop `HI-Medium` `0.571 → 0.070`), sparse one-time senders (`PaySim`), and bipartite `customer→merchant` graphs (`BankSim`, `Sparkov`). v2 adds 11 strictly causal universal features (rolling 24h inflow/outflow pass-through, 2-hop fan-in, burst ratios, receiver smurfing), a de-shortcutted 40-feature invariant model (`universal_hi_invariant`), an active-feature unsupervised anomaly ensemble, and a label-free 4-way router (`unseen_fmt`, `single_tx_sender_pct`, `sender_recv_overlap_pct`, `PSI`, tail-drop detector) with rank-budget alerting.
 
-| Cross-Dataset Benchmark (zero labels from target) | v1 Baseline | v2 Result |
-|---|---:|---:|
-| `HI-Medium` universal (no schema cols) | `PR=0.5713`, `F1=0.5904` (`36f`) | **`PR=0.5990`**, **`F1=0.6124`** (`47f`) |
-| `SAML-D` zero-shot (from `HI-Medium`) | `42f`: `PR=0.0465` (`P@1000=0.102`)<br>`u36`: `PR=0.2628` (`P@1000=0.463`) | **`invariant 40f`: `PR=0.3680`** (`316.4×` lift, `P@100=1.000`, `P@1000=0.607`) |
-| `PaySim` zero-shot (0 labels) | `42f`: `ROC=0.2897`<br>`v1 IF`: `ROC=0.7607` | **`active_ens`: `ROC=0.7671`** (auto-dropped 28 dead sender/pair columns) |
-
-Label-free router verification:
-- `HI-Medium` → `full_hi_with_specialists` (`0.0%` unseen formats, `PSI=0.349`, `tail_drop=True`)
-- `SAML-D` → `universal_invariant_transfer` (`36.53%` unseen formats, `PSI=0.901`, `tail_drop=False`)
-- `PaySim` → `sparse_anomaly_fallback` (`99.85%` 1-tx senders, `PSI=4.966`, `tail_drop=True`)
+| Dataset (Match vs `HI-Medium`) | Rows | Auto-Picked Route (0 Labels) | v1 Baseline | v2 (No Target Labels) | In-Domain (Labeled) |
+|---|---:|---|---:|---:|---:|
+| `HI-Medium` (`100%`) | `31,898,218` | `full_hi_with_specialists` → `hi_full_v2` | `PR=0.6322`, `F1=0.6475` | **`PR=0.6354`**, **`F1=0.6528`** | `0.6354` |
+| `SAML-D` (`~65%`) | `9,504,852` | `universal_invariant_transfer` → `universal_hi_invariant` | `42f`: `PR=0.0465` (`P@1000=0.102`) | **`PR=0.3680`** (`316.4×`, `P@100=1.000`, `P@1000=0.607`) | `0.9995` (`F1=0.994`) |
+| `PaySim` (`~40%`) | `6,362,620` | `sparse_anomaly_fallback` → `unsupervised_ensemble` | `42f`: `ROC=0.2897` | **`PR=0.0089`**, **`ROC=0.7671`** (drops 28 dead cols) | `0.3899` (`F1=0.430`) |
+| `BankSim` (`45.5%`) | `594,643` | `bipartite_or_high_drift_anomaly` → `unsupervised_ensemble` | — | **`PR=0.5578`** (`51.6×`, **`ROC=0.9896`**, `P@100=0.920`) | `0.9512` (`F1=0.875`) |
+| `Sparkov` (`45.5%`) | `1,852,394` | `bipartite_or_high_drift_anomaly` → `unsupervised_ensemble` | — | **`PR=0.0858`** (`22.2×`, **`ROC=0.8726`**, `P@1000=0.253`) | `0.9485` (`F1=0.897`) |
+| `FinFraud 5M` (`54.5%`) | `5,000,000` | `bipartite_or_high_drift_anomaly` → `unsupervised_ensemble` | — | `PR=0.0357` (`0.99×`, `ROC=0.4955`, flagged `PSI=5.65`) | `0.0376` (`ROC=0.517`, noisy labels) |
 
 ## Setup & Commands
 

@@ -174,12 +174,14 @@ def inspect_dataset(
     repeat = con.execute(
         f"""
         WITH s AS (SELECT sender_id, count(*) AS c FROM '{clean_parquet}' GROUP BY 1),
-             r AS (SELECT receiver_id, count(*) AS c FROM '{clean_parquet}' GROUP BY 1)
+             r AS (SELECT receiver_id, count(*) AS c FROM '{clean_parquet}' GROUP BY 1),
+             ov AS (SELECT count(*) AS n FROM s JOIN r ON s.sender_id = r.receiver_id)
         SELECT
             (SELECT count(*) FILTER (WHERE c = 1) * 1.0 / count(*) FROM s) AS single_tx_sender_ratio,
             (SELECT count(*) FILTER (WHERE c = 1) * 1.0 / count(*) FROM r) AS single_tx_recv_ratio,
             (SELECT avg(c) FROM s) AS avg_tx_per_sender,
-            (SELECT avg(c) FROM r) AS avg_tx_per_recv
+            (SELECT avg(c) FROM r) AS avg_tx_per_recv,
+            (SELECT ov.n * 1.0 / GREATEST((SELECT count(*) FROM s), 1) FROM ov) AS sender_recv_overlap_ratio
         """
     ).fetchone()
 
@@ -222,6 +224,7 @@ def inspect_dataset(
     unseen_rcurr_pct = round(float(basic[3]) * 100.0, 2)
     single_sender_pct = round(float(repeat[0]) * 100.0, 2)
     single_recv_pct = round(float(repeat[1]) * 100.0, 2)
+    sender_recv_overlap_pct = round(float(repeat[4] or 0.0) * 100.0, 2)
 
     return {
         "dataset": dataset_name,
@@ -247,6 +250,7 @@ def inspect_dataset(
         "p95_amt_usd": round(float(basic[8] or 0.0), 2),
         "single_tx_sender_pct": single_sender_pct,
         "single_tx_recv_pct": single_recv_pct,
+        "sender_recv_overlap_pct": sender_recv_overlap_pct,
         "avg_tx_per_sender": round(float(repeat[2] or 0.0), 2),
         "avg_tx_per_recv": round(float(repeat[3] or 0.0), 2),
         "mean_feature_psi": mean_psi,
@@ -295,7 +299,36 @@ def select_strategy(profile: dict[str, Any]) -> dict[str, Any]:
             "warnings": warnings,
         }
 
-    # Route 2: IBM-compatible schema + repeating entities + low drift -> Full 53f + Specialists.
+    # Route 2: Bipartite graph (e.g. customer->merchant like BankSim/Sparkov) or severe drift (PSI >= 1.5).
+    # In bipartite graphs senders never receive funds, disabling all inflow/2-hop/pass-through AML features.
+    # Across BankSim, Sparkov, PaySim, and FinFraud5M, active-feature anomaly beat blind supervised transfer.
+    overlap_pct = float(profile.get("sender_recv_overlap_pct", 100.0))
+    if overlap_pct < 5.0 or profile["mean_feature_psi"] >= 1.5:
+        if overlap_pct < 5.0:
+            reasons.append(
+                f"Bipartite/one-way graph ({overlap_pct:.1f}% of senders also receive funds) — "
+                "inflow, 2-hop pass-through, and reciprocity AML motifs do not exist here."
+            )
+        if profile["mean_feature_psi"] >= 1.5:
+            reasons.append(
+                f"Severe feature drift vs HI-Medium AML train (mean PSI={profile['mean_feature_psi']:.2f} >= 1.50)."
+            )
+        warnings.append(
+            "AML layering transfer models degraded on bipartite/severely drifted datasets (e.g. Sparkov, BankSim). "
+            "Routed to active-feature unsupervised ensemble; supply labels to train a native in-domain model for peak accuracy."
+        )
+        return {
+            "route": "bipartite_or_high_drift_anomaly",
+            "primary_model": "unsupervised_ensemble",
+            "optional_separate_lanes": ["universal_hi_invariant", "in_domain_native_if_labeled"],
+            "alert_mode": "rank_budget",
+            "recommended_top_pct": 0.5,
+            "use_calibrated_prob": False,
+            "reasons": reasons,
+            "warnings": warnings,
+        }
+
+    # Route 3: IBM-compatible schema + repeating entities + low drift -> Full 53f + Specialists.
     ibm_compatible = (
         profile["has_bank_ids"]
         and profile["has_currencies"]

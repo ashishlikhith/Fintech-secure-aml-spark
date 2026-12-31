@@ -9,5 +9,10 @@ data/*.duckdb.wal
 data/*.db
 data/*.sqlite
 data/processed/
+data/external_new/
+data/uploads/
 artifacts/
+frontend/node_modules/
+frontend/dist/
+*.log
 *.tmp

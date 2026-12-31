@@ -217,12 +217,15 @@ def test_router_anomaly_and_rank_budget() -> None:
         "unseen_pay_curr_pct": 0.0,
         "unseen_recv_curr_pct": 0.0,
         "single_tx_sender_pct": 5.0,
+        "sender_recv_overlap_pct": 45.0,
         "avg_tx_per_sender": 12.0,
         "mean_feature_psi": 0.1,
     }
     assert select_strategy(base)["route"] == "full_hi_with_specialists"
-    assert select_strategy({**base, "unseen_pay_fmt_pct": 36.5})["route"] == "universal_invariant_transfer"
+    assert select_strategy({**base, "unseen_pay_fmt_pct": 36.5, "mean_feature_psi": 0.9})["route"] == "universal_invariant_transfer"
     assert select_strategy({**base, "single_tx_sender_pct": 99.8})["route"] == "sparse_anomaly_fallback"
+    assert select_strategy({**base, "sender_recv_overlap_pct": 0.0, "unseen_pay_fmt_pct": 100.0})["route"] == "bipartite_or_high_drift_anomaly"
+    assert select_strategy({**base, "mean_feature_psi": 2.1, "unseen_pay_fmt_pct": 75.0})["route"] == "bipartite_or_high_drift_anomaly"
 
     # Unsupervised ensemble must drop zero-variance dead columns and keep scores in [0, 1].
     rng = np.random.default_rng(7)
