@@ -1,0 +1,37 @@
+{
+  "cross_currency_pair_counts": {
+    "Australian Dollar": 7312,
+    "Bitcoin": 4700,
+    "Brazil Real": 4658,
+    "Canadian Dollar": 10039,
+    "Euro": 117242,
+    "Mexican Peso": 6941,
+    "Ruble": 8257,
+    "Rupee": 9093,
+    "Saudi Riyal": 4144,
+    "Shekel": 9845,
+    "Swiss Franc": 6818,
+    "UK Pound": 14524,
+    "US Dollar": 0,
+    "Yen": 11314,
+    "Yuan": 51723
+  },
+  "fit_window": "ts < 2022-09-12 00:00:00",
+  "units_per_1_usd": {
+    "Australian Dollar": 1.4127999867260217,
+    "Bitcoin": 8.416937480262019e-05,
+    "Brazil Real": 5.646499981459137,
+    "Canadian Dollar": 1.3192999995314814,
+    "Euro": 0.8533999997944698,
+    "Mexican Peso": 21.14310001643514,
+    "Ruble": 77.80400000133953,
+    "Rupee": 73.44400001472121,
+    "Saudi Riyal": 3.751099995848352,
+    "Shekel": 3.37700000373495,
+    "Swiss Franc": 0.9149999985623462,
+    "UK Pound": 0.7742000020339854,
+    "US Dollar": 1.0,
+    "Yen": 105.40000007039336,
+    "Yuan": 6.697599998053649
+  }
+}

@@ -1,0 +1,179 @@
+{
+  "HI-Medium": {
+    "profile": {
+      "dataset": "HI-Medium",
+      "rows": 31898218,
+      "has_labels": true,
+      "min_ts": "2022-09-01 00:00:00",
+      "max_ts": "2022-09-28 15:58:00",
+      "num_days": 28,
+      "median_daily_tx": 830374.5,
+      "tail_volume_drop_flag": true,
+      "tail_drop_start_date": "2022-09-17",
+      "last_20pct_volume_vs_median": 0.0,
+      "has_bank_ids": true,
+      "has_currencies": true,
+      "unseen_pay_fmt_pct": 0.0,
+      "unseen_pay_curr_pct": 0.0,
+      "unseen_recv_curr_pct": 0.0,
+      "cross_bank_pct": 91.2,
+      "cross_curr_pct": 1.52,
+      "self_transfer_pct": 8.03,
+      "reciprocal_pct": 3.52,
+      "median_amt_usd": 877.49,
+      "p95_amt_usd": 159620.0,
+      "single_tx_sender_pct": 27.96,
+      "single_tx_recv_pct": 25.92,
+      "avg_tx_per_sender": 15.84,
+      "avg_tx_per_recv": 18.88,
+      "mean_feature_psi": 0.3489,
+      "feature_psi": {
+        "log_amt_usd": 0.0021,
+        "sender_tx_24h": 0.7288,
+        "recv_tx_24h": 0.821,
+        "sender_secs_prev_tx": 0.0343,
+        "recv_secs_prev_tx": 0.0368,
+        "pair_prior_tx": 0.9031,
+        "is_reciprocal_prior": 0.0,
+        "sender_burst_1h_to_24h": 0.3054,
+        "recv_burst_1h_to_24h": 0.5254,
+        "recv_unique_senders_ratio": 0.1318
+      }
+    },
+    "routing": {
+      "route": "full_hi_with_specialists",
+      "primary_model": "hi_full_v2",
+      "specialist_models": [
+        "hi_non_ach_v2",
+        "hi_hub_v2"
+      ],
+      "alert_mode": "calibrated_threshold_or_budget",
+      "recommended_top_pct": 0.1,
+      "use_calibrated_prob": true,
+      "reasons": [
+        "Schema matches HI-Medium (0.0% unseen formats, avg 15.8 tx/sender, PSI=0.35)."
+      ],
+      "warnings": [
+        "End-of-window volume collapse detected (last 20% daily vol=0.0\u00d7 median, tail from 2022-09-17). Report tail period separately from normal traffic."
+      ]
+    }
+  },
+  "SAML-D": {
+    "profile": {
+      "dataset": "SAML-D",
+      "rows": 9504852,
+      "has_labels": true,
+      "min_ts": "2022-10-07 10:35:19",
+      "max_ts": "2023-08-23 10:57:12",
+      "num_days": 321,
+      "median_daily_tx": 29491.0,
+      "tail_volume_drop_flag": false,
+      "tail_drop_start_date": null,
+      "last_20pct_volume_vs_median": 0.99,
+      "has_bank_ids": true,
+      "has_currencies": true,
+      "unseen_pay_fmt_pct": 36.53,
+      "unseen_pay_curr_pct": 1.68,
+      "unseen_recv_curr_pct": 2.82,
+      "cross_bank_pct": 9.83,
+      "cross_curr_pct": 11.38,
+      "self_transfer_pct": 0.0,
+      "reciprocal_pct": 7.59,
+      "median_amt_usd": 7663.47,
+      "p95_amt_usd": 28202.73,
+      "single_tx_sender_pct": 9.5,
+      "single_tx_recv_pct": 14.17,
+      "avg_tx_per_sender": 32.47,
+      "avg_tx_per_recv": 14.57,
+      "mean_feature_psi": 0.9006,
+      "feature_psi": {
+        "log_amt_usd": 1.3027,
+        "sender_tx_24h": 0.9427,
+        "recv_tx_24h": 2.2719,
+        "sender_secs_prev_tx": 0.4187,
+        "recv_secs_prev_tx": 0.7898,
+        "pair_prior_tx": 0.9256,
+        "is_reciprocal_prior": 0.0,
+        "sender_burst_1h_to_24h": 0.3679,
+        "recv_burst_1h_to_24h": 1.7554,
+        "recv_unique_senders_ratio": 0.2316
+      }
+    },
+    "routing": {
+      "route": "universal_transfer_hybrid",
+      "primary_model": "universal_hi_v2",
+      "secondary_model": "unsupervised_ensemble",
+      "blend_supervised_weight": 0.8,
+      "alert_mode": "rank_budget",
+      "recommended_top_pct": 0.25,
+      "use_calibrated_prob": false,
+      "reasons": [
+        "Schema mismatch (36.5% unseen formats, PSI=0.90) with repeating entities (avg 32.5 tx/sender)."
+      ],
+      "warnings": [
+        "High distribution drift vs HI-Medium train (mean PSI=0.90). Treat scores as relative risk ranks, not calibrated probabilities.",
+        "Dropped 6 schema-specific columns (payment format, currencies, cross-currency, cross-bank, format switch) to avoid format overfitting. Blended with anomaly rank to cover unseen typologies."
+      ]
+    }
+  },
+  "PaySim": {
+    "profile": {
+      "dataset": "PaySim",
+      "rows": 6362620,
+      "has_labels": true,
+      "min_ts": "2022-09-01 01:00:00",
+      "max_ts": "2022-10-01 23:00:00",
+      "num_days": 31,
+      "median_daily_tx": 55037.0,
+      "tail_volume_drop_flag": true,
+      "tail_drop_start_date": "2022-10-01",
+      "last_20pct_volume_vs_median": 0.421,
+      "has_bank_ids": false,
+      "has_currencies": false,
+      "unseen_pay_fmt_pct": 100.0,
+      "unseen_pay_curr_pct": 100.0,
+      "unseen_recv_curr_pct": 100.0,
+      "cross_bank_pct": 0.0,
+      "cross_curr_pct": 0.0,
+      "self_transfer_pct": 0.0,
+      "reciprocal_pct": 0.0,
+      "median_amt_usd": 74871.94,
+      "p95_amt_usd": 518634.2,
+      "single_tx_sender_pct": 99.85,
+      "single_tx_recv_pct": 83.12,
+      "avg_tx_per_sender": 1.0,
+      "avg_tx_per_recv": 2.34,
+      "mean_feature_psi": 4.9661,
+      "feature_psi": {
+        "log_amt_usd": 2.8733,
+        "sender_tx_24h": 7.8629,
+        "recv_tx_24h": 1.7786,
+        "sender_secs_prev_tx": 8.6009,
+        "recv_secs_prev_tx": 2.581,
+        "pair_prior_tx": 7.9994,
+        "is_reciprocal_prior": 0.0,
+        "sender_burst_1h_to_24h": 8.9519,
+        "recv_burst_1h_to_24h": 1.6102,
+        "recv_unique_senders_ratio": 7.4024
+      }
+    },
+    "routing": {
+      "route": "sparse_anomaly_fallback",
+      "primary_model": "unsupervised_ensemble",
+      "fallback_model": "in_domain_native_if_labeled",
+      "alert_mode": "rank_budget",
+      "recommended_top_pct": 0.5,
+      "use_calibrated_prob": false,
+      "reasons": [
+        "99.8% of senders appear only once, disabling sender/pair history."
+      ],
+      "warnings": [
+        "End-of-window volume collapse detected (last 20% daily vol=0.421\u00d7 median, tail from 2022-10-01). Report tail period separately from normal traffic.",
+        "High distribution drift vs HI-Medium train (mean PSI=4.97). Treat scores as relative risk ranks, not calibrated probabilities.",
+        "No bank IDs provided; cross-bank feature excluded.",
+        "No currencies provided; FX normalization & cross-currency excluded.",
+        "Supervised HI-Medium models transfer below random on single-tx senders (ROC < 0.5 in PaySim test). Provide labels to train an in-domain native model for strong precision/recall."
+      ]
+    }
+  }
+}

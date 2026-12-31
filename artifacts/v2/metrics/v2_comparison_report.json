@@ -1,0 +1,1580 @@
+{
+  "routing_decisions": {
+    "HI-Medium": {
+      "profile": {
+        "dataset": "HI-Medium",
+        "rows": 31898218,
+        "has_labels": true,
+        "min_ts": "2022-09-01 00:00:00",
+        "max_ts": "2022-09-28 15:58:00",
+        "num_days": 28,
+        "median_daily_tx": 830374.5,
+        "tail_volume_drop_flag": true,
+        "tail_drop_start_date": "2022-09-17",
+        "last_20pct_volume_vs_median": 0.0,
+        "has_bank_ids": true,
+        "has_currencies": true,
+        "unseen_pay_fmt_pct": 0.0,
+        "unseen_pay_curr_pct": 0.0,
+        "unseen_recv_curr_pct": 0.0,
+        "cross_bank_pct": 91.2,
+        "cross_curr_pct": 1.52,
+        "self_transfer_pct": 8.03,
+        "reciprocal_pct": 3.52,
+        "median_amt_usd": 877.49,
+        "p95_amt_usd": 159620.0,
+        "single_tx_sender_pct": 27.96,
+        "single_tx_recv_pct": 25.92,
+        "avg_tx_per_sender": 15.84,
+        "avg_tx_per_recv": 18.88,
+        "mean_feature_psi": 0.3489,
+        "feature_psi": {
+          "log_amt_usd": 0.0021,
+          "sender_tx_24h": 0.7288,
+          "recv_tx_24h": 0.821,
+          "sender_secs_prev_tx": 0.0343,
+          "recv_secs_prev_tx": 0.0368,
+          "pair_prior_tx": 0.9031,
+          "is_reciprocal_prior": 0.0,
+          "sender_burst_1h_to_24h": 0.3054,
+          "recv_burst_1h_to_24h": 0.5254,
+          "recv_unique_senders_ratio": 0.1318
+        }
+      },
+      "routing": {
+        "route": "full_hi_with_specialists",
+        "primary_model": "hi_full_v2",
+        "specialist_models": [
+          "hi_non_ach_v2",
+          "hi_hub_v2"
+        ],
+        "alert_mode": "calibrated_threshold_or_budget",
+        "recommended_top_pct": 0.1,
+        "use_calibrated_prob": true,
+        "reasons": [
+          "Schema matches HI-Medium (0.0% unseen formats, avg 15.8 tx/sender, PSI=0.35)."
+        ],
+        "warnings": [
+          "End-of-window volume collapse detected (last 20% daily vol=0.0\u00d7 median, tail from 2022-09-17). Report tail period separately from normal traffic."
+        ]
+      }
+    },
+    "SAML-D": {
+      "profile": {
+        "dataset": "SAML-D",
+        "rows": 9504852,
+        "has_labels": true,
+        "min_ts": "2022-10-07 10:35:19",
+        "max_ts": "2023-08-23 10:57:12",
+        "num_days": 321,
+        "median_daily_tx": 29491.0,
+        "tail_volume_drop_flag": false,
+        "tail_drop_start_date": null,
+        "last_20pct_volume_vs_median": 0.99,
+        "has_bank_ids": true,
+        "has_currencies": true,
+        "unseen_pay_fmt_pct": 36.53,
+        "unseen_pay_curr_pct": 1.68,
+        "unseen_recv_curr_pct": 2.82,
+        "cross_bank_pct": 9.83,
+        "cross_curr_pct": 11.38,
+        "self_transfer_pct": 0.0,
+        "reciprocal_pct": 7.59,
+        "median_amt_usd": 7663.47,
+        "p95_amt_usd": 28202.73,
+        "single_tx_sender_pct": 9.5,
+        "single_tx_recv_pct": 14.17,
+        "avg_tx_per_sender": 32.47,
+        "avg_tx_per_recv": 14.57,
+        "mean_feature_psi": 0.9006,
+        "feature_psi": {
+          "log_amt_usd": 1.3027,
+          "sender_tx_24h": 0.9427,
+          "recv_tx_24h": 2.2719,
+          "sender_secs_prev_tx": 0.4187,
+          "recv_secs_prev_tx": 0.7898,
+          "pair_prior_tx": 0.9256,
+          "is_reciprocal_prior": 0.0,
+          "sender_burst_1h_to_24h": 0.3679,
+          "recv_burst_1h_to_24h": 1.7554,
+          "recv_unique_senders_ratio": 0.2316
+        }
+      },
+      "routing": {
+        "route": "universal_transfer_hybrid",
+        "primary_model": "universal_hi_v2",
+        "secondary_model": "unsupervised_ensemble",
+        "blend_supervised_weight": 0.8,
+        "alert_mode": "rank_budget",
+        "recommended_top_pct": 0.25,
+        "use_calibrated_prob": false,
+        "reasons": [
+          "Schema mismatch (36.5% unseen formats, PSI=0.90) with repeating entities (avg 32.5 tx/sender)."
+        ],
+        "warnings": [
+          "High distribution drift vs HI-Medium train (mean PSI=0.90). Treat scores as relative risk ranks, not calibrated probabilities.",
+          "Dropped 6 schema-specific columns (payment format, currencies, cross-currency, cross-bank, format switch) to avoid format overfitting. Blended with anomaly rank to cover unseen typologies."
+        ]
+      }
+    },
+    "PaySim": {
+      "profile": {
+        "dataset": "PaySim",
+        "rows": 6362620,
+        "has_labels": true,
+        "min_ts": "2022-09-01 01:00:00",
+        "max_ts": "2022-10-01 23:00:00",
+        "num_days": 31,
+        "median_daily_tx": 55037.0,
+        "tail_volume_drop_flag": true,
+        "tail_drop_start_date": "2022-10-01",
+        "last_20pct_volume_vs_median": 0.421,
+        "has_bank_ids": false,
+        "has_currencies": false,
+        "unseen_pay_fmt_pct": 100.0,
+        "unseen_pay_curr_pct": 100.0,
+        "unseen_recv_curr_pct": 100.0,
+        "cross_bank_pct": 0.0,
+        "cross_curr_pct": 0.0,
+        "self_transfer_pct": 0.0,
+        "reciprocal_pct": 0.0,
+        "median_amt_usd": 74871.94,
+        "p95_amt_usd": 518634.2,
+        "single_tx_sender_pct": 99.85,
+        "single_tx_recv_pct": 83.12,
+        "avg_tx_per_sender": 1.0,
+        "avg_tx_per_recv": 2.34,
+        "mean_feature_psi": 4.9661,
+        "feature_psi": {
+          "log_amt_usd": 2.8733,
+          "sender_tx_24h": 7.8629,
+          "recv_tx_24h": 1.7786,
+          "sender_secs_prev_tx": 8.6009,
+          "recv_secs_prev_tx": 2.581,
+          "pair_prior_tx": 7.9994,
+          "is_reciprocal_prior": 0.0,
+          "sender_burst_1h_to_24h": 8.9519,
+          "recv_burst_1h_to_24h": 1.6102,
+          "recv_unique_senders_ratio": 7.4024
+        }
+      },
+      "routing": {
+        "route": "sparse_anomaly_fallback",
+        "primary_model": "unsupervised_ensemble",
+        "fallback_model": "in_domain_native_if_labeled",
+        "alert_mode": "rank_budget",
+        "recommended_top_pct": 0.5,
+        "use_calibrated_prob": false,
+        "reasons": [
+          "99.8% of senders appear only once, disabling sender/pair history."
+        ],
+        "warnings": [
+          "End-of-window volume collapse detected (last 20% daily vol=0.421\u00d7 median, tail from 2022-10-01). Report tail period separately from normal traffic.",
+          "High distribution drift vs HI-Medium train (mean PSI=4.97). Treat scores as relative risk ranks, not calibrated probabilities.",
+          "No bank IDs provided; cross-bank feature excluded.",
+          "No currencies provided; FX normalization & cross-currency excluded.",
+          "Supervised HI-Medium models transfer below random on single-tx senders (ROC < 0.5 in PaySim test). Provide labels to train an in-domain native model for strong precision/recall."
+        ]
+      }
+    }
+  },
+  "v1_baselines": {
+    "hi_medium_42f_test_normal": {
+      "pr_auc": 0.63219,
+      "roc_auc": 0.98885,
+      "precision": 0.8557,
+      "recall": 0.5208,
+      "f1": 0.6475
+    },
+    "saml_d_zs_42f_pr_auc": 0.0465,
+    "saml_d_zs_u36_pr_auc": 0.26279,
+    "paysim_zs_42f_pr_auc": 0.00234,
+    "paysim_iso_v1": {
+      "rows": 1160064,
+      "positives": 4092,
+      "prevalence": 0.003527,
+      "pr_auc": 0.00913,
+      "pr_auc_lift": 2.6,
+      "roc_auc": 0.76073,
+      "p_at_100": 0.01,
+      "p_at_500": 0.01,
+      "p_at_1000": 0.01,
+      "r_at_1000": 0.0024,
+      "p_at_5000": 0.0182,
+      "r_at_5000": 0.0222,
+      "precision": 0.0172,
+      "recall": 0.0499,
+      "f1": 0.0256,
+      "tp": 204,
+      "fp": 11629,
+      "fn": 3888,
+      "alerts": 11833,
+      "threshold": 0.58692
+    }
+  },
+  "hi_medium_v2": {
+    "full_53f_normal": {
+      "rows": 6883233,
+      "positives": 6932,
+      "prevalence": 0.001007,
+      "pr_auc": 0.63542,
+      "pr_auc_lift": 630.9,
+      "roc_auc": 0.98883,
+      "p_at_100": 1.0,
+      "p_at_500": 1.0,
+      "p_at_1000": 0.998,
+      "r_at_1000": 0.144,
+      "p_at_5000": 0.7702,
+      "r_at_5000": 0.5555,
+      "precision": 0.8581,
+      "recall": 0.5268,
+      "f1": 0.6528,
+      "tp": 3652,
+      "fp": 604,
+      "fn": 3280,
+      "alerts": 4256,
+      "threshold": 0.31381
+    },
+    "full_53f_tail": {
+      "rows": 6987,
+      "positives": 4084,
+      "prevalence": 0.584514,
+      "pr_auc": 0.98695,
+      "pr_auc_lift": 1.7,
+      "roc_auc": 0.98569,
+      "p_at_100": 1.0,
+      "p_at_500": 0.998,
+      "p_at_1000": 0.997,
+      "r_at_1000": 0.2441,
+      "p_at_5000": 0.8168,
+      "r_at_5000": 1.0,
+      "precision": 0.9716,
+      "recall": 0.9123,
+      "f1": 0.941,
+      "tp": 3726,
+      "fp": 109,
+      "fn": 358,
+      "alerts": 3835,
+      "threshold": 0.31381
+    },
+    "full_53f_slices": {
+      "pay_fmt": [
+        {
+          "slice": "ACH",
+          "rows": 878636,
+          "positives": 5891,
+          "pr_auc": 0.7439,
+          "precision": 0.8581,
+          "recall": 0.6199,
+          "f1": 0.7198,
+          "tp": 3652,
+          "fp": 604,
+          "fn": 2239
+        },
+        {
+          "slice": "Cheque",
+          "rows": 2840308,
+          "positives": 487,
+          "pr_auc": 0.00218,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 487
+        },
+        {
+          "slice": "Credit Card",
+          "rows": 2001606,
+          "positives": 331,
+          "pr_auc": 0.00167,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 331
+        },
+        {
+          "slice": "Cash",
+          "rows": 754471,
+          "positives": 166,
+          "pr_auc": 0.00118,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 166
+        },
+        {
+          "slice": "Bitcoin",
+          "rows": 148709,
+          "positives": 57,
+          "pr_auc": 0.04315,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 57
+        },
+        {
+          "slice": "Wire",
+          "rows": 259503,
+          "positives": 0,
+          "pr_auc": null,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      ],
+      "account_type": [
+        {
+          "slice": "Regular (<1k prior tx)",
+          "rows": 6201827,
+          "positives": 5955,
+          "pr_auc": 0.73707,
+          "precision": 0.8581,
+          "recall": 0.6133,
+          "f1": 0.7153,
+          "tp": 3652,
+          "fp": 604,
+          "fn": 2303
+        },
+        {
+          "slice": "Hub (>=1k prior tx)",
+          "rows": 681406,
+          "positives": 977,
+          "pr_auc": 0.00146,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 977
+        }
+      ]
+    },
+    "routed_with_specialists": {
+      "precision": 0.0194,
+      "recall": 0.573,
+      "f1": 0.0375,
+      "tp": 3972,
+      "fp": 200752,
+      "fn": 2960,
+      "alerts": 204724
+    },
+    "non_ach_comparison": {
+      "full_53f": {
+        "rows": 6004597,
+        "positives": 1041,
+        "prevalence": 0.000173,
+        "pr_auc": 0.00418,
+        "pr_auc_lift": 24.1,
+        "roc_auc": 0.94517,
+        "p_at_100": 0.1,
+        "p_at_500": 0.05,
+        "p_at_1000": 0.03,
+        "r_at_1000": 0.0288,
+        "p_at_5000": 0.0076,
+        "r_at_5000": 0.0365,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 1041,
+        "alerts": 0,
+        "threshold": 0.31381
+      },
+      "specialist": {
+        "rows": 6004597,
+        "positives": 1041,
+        "prevalence": 0.000173,
+        "pr_auc": 0.00427,
+        "pr_auc_lift": 24.6,
+        "roc_auc": 0.94479,
+        "p_at_100": 0.09,
+        "p_at_500": 0.038,
+        "p_at_1000": 0.03,
+        "r_at_1000": 0.0288,
+        "p_at_5000": 0.0084,
+        "r_at_5000": 0.0403,
+        "precision": 0.0307,
+        "recall": 0.0288,
+        "f1": 0.0297,
+        "tp": 30,
+        "fp": 946,
+        "fn": 1011,
+        "alerts": 976,
+        "threshold": 0.00627
+      },
+      "specialist_budgets": {
+        "top_0.1pct": {
+          "alerts": 6005,
+          "tp": 45,
+          "precision": 0.0075,
+          "recall": 0.0432
+        },
+        "top_0.5pct": {
+          "alerts": 30023,
+          "tp": 92,
+          "precision": 0.0031,
+          "recall": 0.0884
+        },
+        "top_1pct": {
+          "alerts": 60046,
+          "tp": 136,
+          "precision": 0.0023,
+          "recall": 0.1306
+        }
+      }
+    },
+    "hub_comparison": {
+      "full_53f": {
+        "rows": 681406,
+        "positives": 977,
+        "prevalence": 0.001434,
+        "pr_auc": 0.00146,
+        "pr_auc_lift": 1.0,
+        "roc_auc": 0.50885,
+        "p_at_100": 0.0,
+        "p_at_500": 0.0,
+        "p_at_1000": 0.001,
+        "r_at_1000": 0.001,
+        "p_at_5000": 0.001,
+        "r_at_5000": 0.0051,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 977,
+        "alerts": 0,
+        "threshold": 0.31381
+      },
+      "specialist": {
+        "rows": 681406,
+        "positives": 977,
+        "prevalence": 0.001434,
+        "pr_auc": 0.00146,
+        "pr_auc_lift": 1.0,
+        "roc_auc": 0.51098,
+        "p_at_100": 0.0,
+        "p_at_500": 0.0,
+        "p_at_1000": 0.0,
+        "r_at_1000": 0.0,
+        "p_at_5000": 0.001,
+        "r_at_5000": 0.0051,
+        "precision": 0.0015,
+        "recall": 0.2968,
+        "f1": 0.0029,
+        "tp": 290,
+        "fp": 199209,
+        "fn": 687,
+        "alerts": 199499,
+        "threshold": 0.00629
+      },
+      "specialist_budgets": {
+        "top_0.1pct": {
+          "alerts": 681,
+          "tp": 0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "top_0.5pct": {
+          "alerts": 3407,
+          "tp": 3,
+          "precision": 0.0009,
+          "recall": 0.0031
+        },
+        "top_1pct": {
+          "alerts": 6814,
+          "tp": 6,
+          "precision": 0.0009,
+          "recall": 0.0061
+        }
+      }
+    },
+    "universal_47f_normal": {
+      "rows": 6883233,
+      "positives": 6932,
+      "prevalence": 0.001007,
+      "pr_auc": 0.59901,
+      "pr_auc_lift": 594.8,
+      "roc_auc": 0.98594,
+      "p_at_100": 1.0,
+      "p_at_500": 1.0,
+      "p_at_1000": 0.998,
+      "r_at_1000": 0.144,
+      "p_at_5000": 0.7244,
+      "r_at_5000": 0.5225,
+      "precision": 0.8313,
+      "recall": 0.4847,
+      "f1": 0.6124,
+      "tp": 3360,
+      "fp": 682,
+      "fn": 3572,
+      "alerts": 4042,
+      "threshold": 0.32132
+    },
+    "invariant_40f_normal": {
+      "rows": 6883233,
+      "positives": 6932,
+      "prevalence": 0.001007,
+      "pr_auc": 0.54451,
+      "pr_auc_lift": 540.7,
+      "roc_auc": 0.97981,
+      "p_at_100": 1.0,
+      "p_at_500": 1.0,
+      "p_at_1000": 1.0,
+      "r_at_1000": 0.1443,
+      "p_at_5000": 0.6642,
+      "r_at_5000": 0.4791,
+      "precision": 0.7959,
+      "recall": 0.4361,
+      "f1": 0.5635,
+      "tp": 3023,
+      "fp": 775,
+      "fn": 3909,
+      "alerts": 3798,
+      "threshold": 0.22998
+    }
+  },
+  "saml_d_v2": {
+    "universal_47f_at_hi_thr": {
+      "rows": 1558821,
+      "positives": 1813,
+      "prevalence": 0.001163,
+      "pr_auc": 0.2623,
+      "pr_auc_lift": 225.5,
+      "roc_auc": 0.8093,
+      "p_at_100": 1.0,
+      "p_at_500": 0.734,
+      "p_at_1000": 0.442,
+      "r_at_1000": 0.2438,
+      "p_at_5000": 0.1298,
+      "r_at_5000": 0.358,
+      "precision": 0.0157,
+      "recall": 0.6095,
+      "f1": 0.0306,
+      "tp": 1105,
+      "fp": 69252,
+      "fn": 708,
+      "alerts": 70357,
+      "threshold": 0.32132
+    },
+    "universal_47f_oracle": {
+      "rows": 1558821,
+      "positives": 1813,
+      "prevalence": 0.001163,
+      "pr_auc": 0.2623,
+      "pr_auc_lift": 225.5,
+      "roc_auc": 0.8093,
+      "p_at_100": 1.0,
+      "p_at_500": 0.734,
+      "p_at_1000": 0.442,
+      "r_at_1000": 0.2438,
+      "p_at_5000": 0.1298,
+      "r_at_5000": 0.358,
+      "precision": 0.6048,
+      "recall": 0.2212,
+      "f1": 0.3239,
+      "tp": 401,
+      "fp": 262,
+      "fn": 1412,
+      "alerts": 663,
+      "threshold": 0.97102
+    },
+    "universal_47f_budgets": {
+      "top_0.1pct": {
+        "alerts": 1559,
+        "tp": 504,
+        "precision": 0.3233,
+        "recall": 0.278
+      },
+      "top_0.25pct": {
+        "alerts": 3897,
+        "tp": 614,
+        "precision": 0.1576,
+        "recall": 0.3387
+      },
+      "top_0.5pct": {
+        "alerts": 7794,
+        "tp": 696,
+        "precision": 0.0893,
+        "recall": 0.3839
+      },
+      "top_1pct": {
+        "alerts": 15588,
+        "tp": 800,
+        "precision": 0.0513,
+        "recall": 0.4413
+      }
+    },
+    "anomaly_ensemble": {
+      "rows": 1558821,
+      "positives": 1813,
+      "prevalence": 0.001163,
+      "pr_auc": 0.00385,
+      "pr_auc_lift": 3.3,
+      "roc_auc": 0.69155,
+      "p_at_100": 0.05,
+      "p_at_500": 0.014,
+      "p_at_1000": 0.012,
+      "r_at_1000": 0.0066,
+      "p_at_5000": 0.0082,
+      "r_at_5000": 0.0226,
+      "precision": 0.0091,
+      "recall": 0.1164,
+      "f1": 0.0168,
+      "tp": 211,
+      "fp": 23058,
+      "fn": 1602,
+      "alerts": 23269,
+      "threshold": 0.93562
+    },
+    "anomaly_budgets": {
+      "top_0.1pct": {
+        "alerts": 1559,
+        "tp": 15,
+        "precision": 0.0096,
+        "recall": 0.0083
+      },
+      "top_0.25pct": {
+        "alerts": 3897,
+        "tp": 27,
+        "precision": 0.0069,
+        "recall": 0.0149
+      },
+      "top_0.5pct": {
+        "alerts": 7794,
+        "tp": 64,
+        "precision": 0.0082,
+        "recall": 0.0353
+      },
+      "top_1pct": {
+        "alerts": 15588,
+        "tp": 130,
+        "precision": 0.0083,
+        "recall": 0.0717
+      }
+    },
+    "hybrid_80_20": {
+      "rows": 1558821,
+      "positives": 1813,
+      "prevalence": 0.001163,
+      "pr_auc": 0.06048,
+      "pr_auc_lift": 52.0,
+      "roc_auc": 0.79672,
+      "p_at_100": 0.53,
+      "p_at_500": 0.25,
+      "p_at_1000": 0.171,
+      "r_at_1000": 0.0943,
+      "p_at_5000": 0.0654,
+      "r_at_5000": 0.1804,
+      "precision": 0.1333,
+      "recall": 0.1186,
+      "f1": 0.1255,
+      "tp": 215,
+      "fp": 1398,
+      "fn": 1598,
+      "alerts": 1613,
+      "threshold": 0.99063
+    },
+    "hybrid_budgets": {
+      "top_0.1pct": {
+        "alerts": 1559,
+        "tp": 207,
+        "precision": 0.1328,
+        "recall": 0.1142
+      },
+      "top_0.25pct": {
+        "alerts": 3897,
+        "tp": 300,
+        "precision": 0.077,
+        "recall": 0.1655
+      },
+      "top_0.5pct": {
+        "alerts": 7794,
+        "tp": 373,
+        "precision": 0.0479,
+        "recall": 0.2057
+      },
+      "top_1pct": {
+        "alerts": 15588,
+        "tp": 469,
+        "precision": 0.0301,
+        "recall": 0.2587
+      }
+    },
+    "invariant_40f_oracle": {
+      "rows": 1558821,
+      "positives": 1813,
+      "prevalence": 0.001163,
+      "pr_auc": 0.36802,
+      "pr_auc_lift": 316.4,
+      "roc_auc": 0.80976,
+      "p_at_100": 1.0,
+      "p_at_500": 0.874,
+      "p_at_1000": 0.607,
+      "r_at_1000": 0.3348,
+      "p_at_5000": 0.1686,
+      "r_at_5000": 0.465,
+      "precision": 0.6125,
+      "recall": 0.3348,
+      "f1": 0.433,
+      "tp": 607,
+      "fp": 384,
+      "fn": 1206,
+      "alerts": 991,
+      "threshold": 0.738
+    },
+    "invariant_budgets": {
+      "top_0.1pct": {
+        "alerts": 1559,
+        "tp": 679,
+        "precision": 0.4355,
+        "recall": 0.3745
+      },
+      "top_0.25pct": {
+        "alerts": 3897,
+        "tp": 810,
+        "precision": 0.2079,
+        "recall": 0.4468
+      },
+      "top_0.5pct": {
+        "alerts": 7794,
+        "tp": 907,
+        "precision": 0.1164,
+        "recall": 0.5003
+      },
+      "top_1pct": {
+        "alerts": 15588,
+        "tp": 994,
+        "precision": 0.0638,
+        "recall": 0.5483
+      }
+    },
+    "invariant_hybrid_80_20": {
+      "rows": 1558821,
+      "positives": 1813,
+      "prevalence": 0.001163,
+      "pr_auc": 0.1014,
+      "pr_auc_lift": 87.2,
+      "roc_auc": 0.80151,
+      "p_at_100": 0.63,
+      "p_at_500": 0.344,
+      "p_at_1000": 0.25,
+      "r_at_1000": 0.1379,
+      "p_at_5000": 0.0944,
+      "r_at_5000": 0.2603,
+      "precision": 0.225,
+      "recall": 0.1577,
+      "f1": 0.1855,
+      "tp": 286,
+      "fp": 985,
+      "fn": 1527,
+      "alerts": 1271,
+      "threshold": 0.9905
+    },
+    "typology_top1pct_universal_v2": [
+      {
+        "typology": "Structuring",
+        "count": 387,
+        "caught_top1pct": 257,
+        "recall_top1pct": 0.6641
+      },
+      {
+        "typology": "Cash_Withdrawal",
+        "count": 249,
+        "caught_top1pct": 0,
+        "recall_top1pct": 0.0
+      },
+      {
+        "typology": "Deposit-Send",
+        "count": 175,
+        "caught_top1pct": 111,
+        "recall_top1pct": 0.6343
+      },
+      {
+        "typology": "Smurfing",
+        "count": 159,
+        "caught_top1pct": 2,
+        "recall_top1pct": 0.0126
+      },
+      {
+        "typology": "Stacked Bipartite",
+        "count": 138,
+        "caught_top1pct": 95,
+        "recall_top1pct": 0.6884
+      },
+      {
+        "typology": "Layered_Fan_In",
+        "count": 113,
+        "caught_top1pct": 62,
+        "recall_top1pct": 0.5487
+      },
+      {
+        "typology": "Layered_Fan_Out",
+        "count": 102,
+        "caught_top1pct": 62,
+        "recall_top1pct": 0.6078
+      },
+      {
+        "typology": "Gather-Scatter",
+        "count": 85,
+        "caught_top1pct": 60,
+        "recall_top1pct": 0.7059
+      },
+      {
+        "typology": "Behavioural_Change_1",
+        "count": 69,
+        "caught_top1pct": 5,
+        "recall_top1pct": 0.0725
+      },
+      {
+        "typology": "Behavioural_Change_2",
+        "count": 67,
+        "caught_top1pct": 4,
+        "recall_top1pct": 0.0597
+      },
+      {
+        "typology": "Fan_Out",
+        "count": 62,
+        "caught_top1pct": 54,
+        "recall_top1pct": 0.871
+      },
+      {
+        "typology": "Scatter-Gather",
+        "count": 50,
+        "caught_top1pct": 28,
+        "recall_top1pct": 0.56
+      },
+      {
+        "typology": "Cycle",
+        "count": 49,
+        "caught_top1pct": 18,
+        "recall_top1pct": 0.3673
+      },
+      {
+        "typology": "Fan_In",
+        "count": 39,
+        "caught_top1pct": 16,
+        "recall_top1pct": 0.4103
+      },
+      {
+        "typology": "Single_large",
+        "count": 35,
+        "caught_top1pct": 8,
+        "recall_top1pct": 0.2286
+      },
+      {
+        "typology": "Bipartite",
+        "count": 26,
+        "caught_top1pct": 14,
+        "recall_top1pct": 0.5385
+      },
+      {
+        "typology": "Over-Invoicing",
+        "count": 8,
+        "caught_top1pct": 4,
+        "recall_top1pct": 0.5
+      }
+    ],
+    "typology_top1pct_hybrid_v2": [
+      {
+        "typology": "Structuring",
+        "count": 387,
+        "caught_top1pct": 129,
+        "recall_top1pct": 0.3333
+      },
+      {
+        "typology": "Cash_Withdrawal",
+        "count": 249,
+        "caught_top1pct": 0,
+        "recall_top1pct": 0.0
+      },
+      {
+        "typology": "Deposit-Send",
+        "count": 175,
+        "caught_top1pct": 73,
+        "recall_top1pct": 0.4171
+      },
+      {
+        "typology": "Smurfing",
+        "count": 159,
+        "caught_top1pct": 0,
+        "recall_top1pct": 0.0
+      },
+      {
+        "typology": "Stacked Bipartite",
+        "count": 138,
+        "caught_top1pct": 46,
+        "recall_top1pct": 0.3333
+      },
+      {
+        "typology": "Layered_Fan_In",
+        "count": 113,
+        "caught_top1pct": 51,
+        "recall_top1pct": 0.4513
+      },
+      {
+        "typology": "Layered_Fan_Out",
+        "count": 102,
+        "caught_top1pct": 32,
+        "recall_top1pct": 0.3137
+      },
+      {
+        "typology": "Gather-Scatter",
+        "count": 85,
+        "caught_top1pct": 28,
+        "recall_top1pct": 0.3294
+      },
+      {
+        "typology": "Behavioural_Change_1",
+        "count": 69,
+        "caught_top1pct": 3,
+        "recall_top1pct": 0.0435
+      },
+      {
+        "typology": "Behavioural_Change_2",
+        "count": 67,
+        "caught_top1pct": 4,
+        "recall_top1pct": 0.0597
+      },
+      {
+        "typology": "Fan_Out",
+        "count": 62,
+        "caught_top1pct": 15,
+        "recall_top1pct": 0.2419
+      },
+      {
+        "typology": "Scatter-Gather",
+        "count": 50,
+        "caught_top1pct": 20,
+        "recall_top1pct": 0.4
+      },
+      {
+        "typology": "Cycle",
+        "count": 49,
+        "caught_top1pct": 17,
+        "recall_top1pct": 0.3469
+      },
+      {
+        "typology": "Fan_In",
+        "count": 39,
+        "caught_top1pct": 12,
+        "recall_top1pct": 0.3077
+      },
+      {
+        "typology": "Single_large",
+        "count": 35,
+        "caught_top1pct": 25,
+        "recall_top1pct": 0.7143
+      },
+      {
+        "typology": "Bipartite",
+        "count": 26,
+        "caught_top1pct": 8,
+        "recall_top1pct": 0.3077
+      },
+      {
+        "typology": "Over-Invoicing",
+        "count": 8,
+        "caught_top1pct": 6,
+        "recall_top1pct": 0.75
+      }
+    ],
+    "typology_top1pct_invariant_v2": [
+      {
+        "typology": "Structuring",
+        "count": 387,
+        "caught_top1pct": 297,
+        "recall_top1pct": 0.7674
+      },
+      {
+        "typology": "Cash_Withdrawal",
+        "count": 249,
+        "caught_top1pct": 0,
+        "recall_top1pct": 0.0
+      },
+      {
+        "typology": "Deposit-Send",
+        "count": 175,
+        "caught_top1pct": 144,
+        "recall_top1pct": 0.8229
+      },
+      {
+        "typology": "Smurfing",
+        "count": 159,
+        "caught_top1pct": 3,
+        "recall_top1pct": 0.0189
+      },
+      {
+        "typology": "Stacked Bipartite",
+        "count": 138,
+        "caught_top1pct": 114,
+        "recall_top1pct": 0.8261
+      },
+      {
+        "typology": "Layered_Fan_In",
+        "count": 113,
+        "caught_top1pct": 79,
+        "recall_top1pct": 0.6991
+      },
+      {
+        "typology": "Layered_Fan_Out",
+        "count": 102,
+        "caught_top1pct": 85,
+        "recall_top1pct": 0.8333
+      },
+      {
+        "typology": "Gather-Scatter",
+        "count": 85,
+        "caught_top1pct": 68,
+        "recall_top1pct": 0.8
+      },
+      {
+        "typology": "Behavioural_Change_1",
+        "count": 69,
+        "caught_top1pct": 11,
+        "recall_top1pct": 0.1594
+      },
+      {
+        "typology": "Behavioural_Change_2",
+        "count": 67,
+        "caught_top1pct": 11,
+        "recall_top1pct": 0.1642
+      },
+      {
+        "typology": "Fan_Out",
+        "count": 62,
+        "caught_top1pct": 60,
+        "recall_top1pct": 0.9677
+      },
+      {
+        "typology": "Scatter-Gather",
+        "count": 50,
+        "caught_top1pct": 33,
+        "recall_top1pct": 0.66
+      },
+      {
+        "typology": "Cycle",
+        "count": 49,
+        "caught_top1pct": 25,
+        "recall_top1pct": 0.5102
+      },
+      {
+        "typology": "Fan_In",
+        "count": 39,
+        "caught_top1pct": 21,
+        "recall_top1pct": 0.5385
+      },
+      {
+        "typology": "Single_large",
+        "count": 35,
+        "caught_top1pct": 18,
+        "recall_top1pct": 0.5143
+      },
+      {
+        "typology": "Bipartite",
+        "count": 26,
+        "caught_top1pct": 19,
+        "recall_top1pct": 0.7308
+      },
+      {
+        "typology": "Over-Invoicing",
+        "count": 8,
+        "caught_top1pct": 6,
+        "recall_top1pct": 0.75
+      }
+    ]
+  },
+  "paysim_v2": {
+    "universal_47f": {
+      "rows": 1160064,
+      "positives": 4092,
+      "prevalence": 0.003527,
+      "pr_auc": 0.00239,
+      "pr_auc_lift": 0.7,
+      "roc_auc": 0.31773,
+      "p_at_100": 0.0,
+      "p_at_500": 0.002,
+      "p_at_1000": 0.001,
+      "r_at_1000": 0.0002,
+      "p_at_5000": 0.0012,
+      "r_at_5000": 0.0015,
+      "precision": 0.0035,
+      "recall": 0.9995,
+      "f1": 0.007,
+      "tp": 4090,
+      "fp": 1154570,
+      "fn": 2,
+      "alerts": 1158660,
+      "threshold": 0.00013
+    },
+    "invariant_40f": {
+      "rows": 1160064,
+      "positives": 4092,
+      "prevalence": 0.003527,
+      "pr_auc": 0.00243,
+      "pr_auc_lift": 0.7,
+      "roc_auc": 0.31513,
+      "p_at_100": 0.0,
+      "p_at_500": 0.002,
+      "p_at_1000": 0.002,
+      "r_at_1000": 0.0005,
+      "p_at_5000": 0.001,
+      "r_at_5000": 0.0012,
+      "precision": 0.0035,
+      "recall": 0.9995,
+      "f1": 0.007,
+      "tp": 4090,
+      "fp": 1155066,
+      "fn": 2,
+      "alerts": 1159156,
+      "threshold": 0.0001
+    },
+    "active_iso_only": {
+      "rows": 1160064,
+      "positives": 4092,
+      "prevalence": 0.003527,
+      "pr_auc": 0.00906,
+      "pr_auc_lift": 2.6,
+      "roc_auc": 0.75474,
+      "p_at_100": 0.02,
+      "p_at_500": 0.016,
+      "p_at_1000": 0.01,
+      "r_at_1000": 0.0024,
+      "p_at_5000": 0.0168,
+      "r_at_5000": 0.0205,
+      "precision": 0.016,
+      "recall": 0.0516,
+      "f1": 0.0244,
+      "tp": 211,
+      "fp": 13017,
+      "fn": 3881,
+      "alerts": 13228,
+      "threshold": 0.5848
+    },
+    "tail_zscore_only": {
+      "rows": 1160064,
+      "positives": 4092,
+      "prevalence": 0.003527,
+      "pr_auc": 0.0058,
+      "pr_auc_lift": 1.6,
+      "roc_auc": 0.64831,
+      "p_at_100": 0.01,
+      "p_at_500": 0.008,
+      "p_at_1000": 0.006,
+      "r_at_1000": 0.0015,
+      "p_at_5000": 0.0036,
+      "r_at_5000": 0.0044,
+      "precision": 0.0142,
+      "recall": 0.1251,
+      "f1": 0.0254,
+      "tp": 512,
+      "fp": 35644,
+      "fn": 3580,
+      "alerts": 36156,
+      "threshold": 3.21558
+    },
+    "anomaly_ensemble_routed": {
+      "rows": 1160064,
+      "positives": 4092,
+      "prevalence": 0.003527,
+      "pr_auc": 0.00792,
+      "pr_auc_lift": 2.2,
+      "roc_auc": 0.76108,
+      "p_at_100": 0.02,
+      "p_at_500": 0.018,
+      "p_at_1000": 0.011,
+      "r_at_1000": 0.0027,
+      "p_at_5000": 0.011,
+      "r_at_5000": 0.0134,
+      "precision": 0.0098,
+      "recall": 0.5159,
+      "f1": 0.0192,
+      "tp": 2111,
+      "fp": 213411,
+      "fn": 1981,
+      "alerts": 215522,
+      "threshold": 0.74941
+    },
+    "anomaly_budgets": {
+      "top_0.1pct": {
+        "alerts": 1160,
+        "tp": 12,
+        "precision": 0.0103,
+        "recall": 0.0029
+      },
+      "top_0.25pct": {
+        "alerts": 2900,
+        "tp": 20,
+        "precision": 0.0069,
+        "recall": 0.0049
+      },
+      "top_0.5pct": {
+        "alerts": 5800,
+        "tp": 61,
+        "precision": 0.0105,
+        "recall": 0.0149
+      },
+      "top_1pct": {
+        "alerts": 11601,
+        "tp": 109,
+        "precision": 0.0094,
+        "recall": 0.0266
+      }
+    },
+    "dropped_constant_features": [
+      "is_self_transfer",
+      "sender_prev_same_amt",
+      "pair_prior_tx",
+      "is_reciprocal_prior"
+    ],
+    "active_features": [
+      "amt_usd",
+      "log_amt_usd",
+      "is_near_threshold_usd",
+      "is_structuring_band_usd",
+      "is_round_amount_usd",
+      "hour_sin",
+      "hour_cos",
+      "is_weekend",
+      "sender_prior_tx",
+      "sender_prior_mean_usd",
+      "sender_amt_ratio_mean",
+      "sender_secs_prev_tx",
+      "sender_tx_1h",
+      "sender_tx_24h",
+      "sender_vol_24h_usd",
+      "sender_near_thresh_24h",
+      "sender_unique_recvs_prior",
+      "recv_prior_tx",
+      "recv_prior_mean_usd",
+      "recv_amt_ratio_mean",
+      "recv_secs_prev_tx",
+      "recv_tx_1h",
+      "recv_tx_24h",
+      "recv_vol_24h_usd",
+      "recv_unique_senders_prior",
+      "pair_secs_prev_tx",
+      "reciprocal_secs_ago",
+      "sender_secs_last_inflow",
+      "sender_last_inflow_usd",
+      "sender_passthrough_ratio",
+      "sender_inflow_minus_outflow_prior_usd",
+      "recv_secs_last_outflow",
+      "sender_inflow_count_prior",
+      "sender_inflow_24h_usd",
+      "sender_outflow_inflow_ratio_24h",
+      "twohop_sender_fanin_prior",
+      "twohop_sender_inflow_vol_24h",
+      "sender_burst_1h_to_24h",
+      "sender_last_amt_ratio",
+      "recv_burst_1h_to_24h",
+      "recv_near_thresh_24h",
+      "recv_unique_senders_ratio",
+      "recv_amt_share_24h"
+    ]
+  },
+  "feature_importances": {
+    "hi_full_v2": [
+      {
+        "feature": "pay_fmt_id",
+        "label": "Payment format",
+        "gain_share": 0.1232
+      },
+      {
+        "feature": "is_cross_currency",
+        "label": "Cross-currency transfer",
+        "gain_share": 0.0752
+      },
+      {
+        "feature": "pair_secs_prev_tx",
+        "label": "Seconds since same pair's last tx",
+        "gain_share": 0.065
+      },
+      {
+        "feature": "sender_prev_same_amt",
+        "label": "Same amount as sender's prev tx",
+        "gain_share": 0.0529
+      },
+      {
+        "feature": "sender_near_thresh_24h",
+        "label": "Sender $9k\u2013$10k tx (past 24h)",
+        "gain_share": 0.0424
+      },
+      {
+        "feature": "recv_secs_prev_tx",
+        "label": "Seconds since receiver's last tx",
+        "gain_share": 0.04
+      },
+      {
+        "feature": "is_structuring_band_usd",
+        "label": "Mid-band amount ($1k\u2013$50k USD)",
+        "gain_share": 0.0359
+      },
+      {
+        "feature": "log_amt_usd",
+        "label": "Log amount (USD)",
+        "gain_share": 0.0352
+      },
+      {
+        "feature": "sender_tx_1h",
+        "label": "Sender tx count (past 1h)",
+        "gain_share": 0.0349
+      },
+      {
+        "feature": "amt_usd",
+        "label": "Amount (USD)",
+        "gain_share": 0.0339
+      },
+      {
+        "feature": "pair_prior_tx",
+        "label": "Prior tx on same sender\u2192receiver pair",
+        "gain_share": 0.0312
+      },
+      {
+        "feature": "sender_fmt_switch",
+        "label": "Payment format changed vs prev tx",
+        "gain_share": 0.0304
+      }
+    ],
+    "hi_non_ach_v2": [
+      {
+        "feature": "sender_unique_recvs_prior",
+        "label": "Sender unique receivers (prior)",
+        "gain_share": 0.313
+      },
+      {
+        "feature": "sender_tx_1h",
+        "label": "Sender tx count (past 1h)",
+        "gain_share": 0.3059
+      },
+      {
+        "feature": "sender_near_thresh_24h",
+        "label": "Sender $9k\u2013$10k tx (past 24h)",
+        "gain_share": 0.0701
+      },
+      {
+        "feature": "sender_tx_24h",
+        "label": "Sender tx count (past 24h)",
+        "gain_share": 0.0504
+      },
+      {
+        "feature": "sender_vol_24h_usd",
+        "label": "Sender volume past 24h (USD)",
+        "gain_share": 0.0134
+      },
+      {
+        "feature": "is_weekend",
+        "label": "Weekend transfer",
+        "gain_share": 0.0131
+      },
+      {
+        "feature": "pair_prior_tx",
+        "label": "Prior tx on same sender\u2192receiver pair",
+        "gain_share": 0.0121
+      },
+      {
+        "feature": "sender_secs_prev_tx",
+        "label": "Seconds since sender's last tx",
+        "gain_share": 0.0114
+      },
+      {
+        "feature": "sender_prev_same_amt",
+        "label": "Same amount as sender's prev tx",
+        "gain_share": 0.0109
+      },
+      {
+        "feature": "sender_prior_mean_usd",
+        "label": "Sender historical avg (USD)",
+        "gain_share": 0.0108
+      }
+    ],
+    "hi_hub_v2": [
+      {
+        "feature": "log_amt_usd",
+        "label": "Log amount (USD)",
+        "gain_share": 0.0415
+      },
+      {
+        "feature": "recv_burst_1h_to_24h",
+        "label": "Receiver velocity burst (1h / 24h share)",
+        "gain_share": 0.0297
+      },
+      {
+        "feature": "recv_secs_last_outflow",
+        "label": "Seconds since receiver sent funds",
+        "gain_share": 0.0294
+      },
+      {
+        "feature": "pair_prior_tx",
+        "label": "Prior tx on same sender\u2192receiver pair",
+        "gain_share": 0.029
+      },
+      {
+        "feature": "sender_unique_recvs_prior",
+        "label": "Sender unique receivers (prior)",
+        "gain_share": 0.0282
+      },
+      {
+        "feature": "recv_prior_mean_usd",
+        "label": "Receiver historical avg (USD)",
+        "gain_share": 0.0282
+      },
+      {
+        "feature": "sender_amt_ratio_mean",
+        "label": "Amount vs sender avg ratio",
+        "gain_share": 0.028
+      },
+      {
+        "feature": "amt_usd",
+        "label": "Amount (USD)",
+        "gain_share": 0.0279
+      },
+      {
+        "feature": "recv_unique_senders_prior",
+        "label": "Receiver unique senders (prior)",
+        "gain_share": 0.0279
+      },
+      {
+        "feature": "sender_last_inflow_usd",
+        "label": "Sender's last inflow (USD)",
+        "gain_share": 0.0274
+      }
+    ],
+    "universal_hi_v2": [
+      {
+        "feature": "pair_secs_prev_tx",
+        "label": "Seconds since same pair's last tx",
+        "gain_share": 0.0728
+      },
+      {
+        "feature": "is_structuring_band_usd",
+        "label": "Mid-band amount ($1k\u2013$50k USD)",
+        "gain_share": 0.0706
+      },
+      {
+        "feature": "sender_prev_same_amt",
+        "label": "Same amount as sender's prev tx",
+        "gain_share": 0.0593
+      },
+      {
+        "feature": "sender_inflow_count_prior",
+        "label": "Sender prior inflow count",
+        "gain_share": 0.0575
+      },
+      {
+        "feature": "is_self_transfer",
+        "label": "Self-transfer (same account)",
+        "gain_share": 0.05
+      },
+      {
+        "feature": "recv_secs_prev_tx",
+        "label": "Seconds since receiver's last tx",
+        "gain_share": 0.0462
+      },
+      {
+        "feature": "recv_prior_tx",
+        "label": "Receiver prior tx count",
+        "gain_share": 0.0415
+      },
+      {
+        "feature": "sender_tx_1h",
+        "label": "Sender tx count (past 1h)",
+        "gain_share": 0.0407
+      },
+      {
+        "feature": "amt_usd",
+        "label": "Amount (USD)",
+        "gain_share": 0.0359
+      },
+      {
+        "feature": "log_amt_usd",
+        "label": "Log amount (USD)",
+        "gain_share": 0.0357
+      },
+      {
+        "feature": "pair_prior_tx",
+        "label": "Prior tx on same sender\u2192receiver pair",
+        "gain_share": 0.034
+      },
+      {
+        "feature": "sender_secs_prev_tx",
+        "label": "Seconds since sender's last tx",
+        "gain_share": 0.0276
+      }
+    ],
+    "universal_hi_invariant": [
+      {
+        "feature": "sender_prev_same_amt",
+        "label": "Same amount as sender's prev tx",
+        "gain_share": 0.0749
+      },
+      {
+        "feature": "pair_secs_prev_tx",
+        "label": "Seconds since same pair's last tx",
+        "gain_share": 0.072
+      },
+      {
+        "feature": "is_structuring_band_usd",
+        "label": "Mid-band amount ($1k\u2013$50k USD)",
+        "gain_share": 0.0707
+      },
+      {
+        "feature": "is_self_transfer",
+        "label": "Self-transfer (same account)",
+        "gain_share": 0.0627
+      },
+      {
+        "feature": "recv_secs_prev_tx",
+        "label": "Seconds since receiver's last tx",
+        "gain_share": 0.0493
+      },
+      {
+        "feature": "sender_outflow_inflow_ratio_24h",
+        "label": "Sender 24h outflow / inflow ratio",
+        "gain_share": 0.0453
+      },
+      {
+        "feature": "recv_prior_tx",
+        "label": "Receiver prior tx count",
+        "gain_share": 0.0448
+      },
+      {
+        "feature": "sender_inflow_count_prior",
+        "label": "Sender prior inflow count",
+        "gain_share": 0.0436
+      },
+      {
+        "feature": "log_amt_usd",
+        "label": "Log amount (USD)",
+        "gain_share": 0.0401
+      },
+      {
+        "feature": "sender_passthrough_ratio",
+        "label": "Outflow / last inflow ratio",
+        "gain_share": 0.039
+      },
+      {
+        "feature": "amt_usd",
+        "label": "Amount (USD)",
+        "gain_share": 0.0355
+      },
+      {
+        "feature": "sender_secs_last_inflow",
+        "label": "Pass-through gap (last inflow\u2192outflow)",
+        "gain_share": 0.0352
+      }
+    ]
+  },
+  "eval_seconds": 245.1
+}

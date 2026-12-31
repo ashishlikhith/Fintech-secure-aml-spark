@@ -1,0 +1,23 @@
+{
+  "rule_ach_cross_bank": {
+    "seconds": 0.22
+  },
+  "logistic_regression": {
+    "seconds": 64.17,
+    "val_pr_auc": 0.51825
+  },
+  "lightgbm_rf": {
+    "seconds": 109.68,
+    "val_pr_auc": 0.2291
+  },
+  "lightgbm_gbdt": {
+    "seconds": 415.31,
+    "best_iteration": 218,
+    "val_pr_auc": 0.61398
+  },
+  "xgboost_gbdt": {
+    "seconds": 287.84,
+    "best_iteration": 100,
+    "val_pr_auc": 0.65626
+  }
+}

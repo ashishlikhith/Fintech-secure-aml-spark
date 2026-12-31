@@ -1,0 +1,260 @@
+{
+  "model": "xgboost_gbdt",
+  "sample_rows": 46932,
+  "sample_positives": 6932,
+  "sample_negatives": 40000,
+  "features": [
+    {
+      "feature": "pay_fmt_id",
+      "label": "Payment format",
+      "mean_abs_shap": 1.37705,
+      "gain_share": 0.14015
+    },
+    {
+      "feature": "pair_prior_tx",
+      "label": "Prior tx on same sender\u2192receiver pair",
+      "mean_abs_shap": 0.95204,
+      "gain_share": 0.03295
+    },
+    {
+      "feature": "pair_secs_prev_tx",
+      "label": "Seconds since same pair's last tx",
+      "mean_abs_shap": 0.48212,
+      "gain_share": 0.06699
+    },
+    {
+      "feature": "sender_tx_1h",
+      "label": "Sender tx count (past 1h)",
+      "mean_abs_shap": 0.31039,
+      "gain_share": 0.02277
+    },
+    {
+      "feature": "sender_near_thresh_24h",
+      "label": "Sender $9k\u2013$10k tx (past 24h)",
+      "mean_abs_shap": 0.25639,
+      "gain_share": 0.04015
+    },
+    {
+      "feature": "sender_prior_mean_usd",
+      "label": "Sender historical avg (USD)",
+      "mean_abs_shap": 0.18072,
+      "gain_share": 0.01595
+    },
+    {
+      "feature": "sender_unique_recvs_prior",
+      "label": "Sender unique receivers (prior)",
+      "mean_abs_shap": 0.17421,
+      "gain_share": 0.02321
+    },
+    {
+      "feature": "sender_tx_24h",
+      "label": "Sender tx count (past 24h)",
+      "mean_abs_shap": 0.16496,
+      "gain_share": 0.01769
+    },
+    {
+      "feature": "sender_prior_tx",
+      "label": "Sender prior tx count",
+      "mean_abs_shap": 0.12385,
+      "gain_share": 0.03868
+    },
+    {
+      "feature": "reciprocal_secs_ago",
+      "label": "Seconds since reverse transfer",
+      "mean_abs_shap": 0.11111,
+      "gain_share": 0.00475
+    },
+    {
+      "feature": "sender_fmt_switch",
+      "label": "Payment format changed vs prev tx",
+      "mean_abs_shap": 0.10994,
+      "gain_share": 0.03897
+    },
+    {
+      "feature": "log_amt_usd",
+      "label": "Log amount (USD)",
+      "mean_abs_shap": 0.1033,
+      "gain_share": 0.04255
+    },
+    {
+      "feature": "recv_unique_senders_prior",
+      "label": "Receiver unique senders (prior)",
+      "mean_abs_shap": 0.09006,
+      "gain_share": 0.0248
+    },
+    {
+      "feature": "recv_prior_tx",
+      "label": "Receiver prior tx count",
+      "mean_abs_shap": 0.08088,
+      "gain_share": 0.02229
+    },
+    {
+      "feature": "recv_secs_prev_tx",
+      "label": "Seconds since receiver's last tx",
+      "mean_abs_shap": 0.07962,
+      "gain_share": 0.03617
+    },
+    {
+      "feature": "amt_usd",
+      "label": "Amount (USD)",
+      "mean_abs_shap": 0.07269,
+      "gain_share": 0.02784
+    },
+    {
+      "feature": "sender_inflow_minus_outflow_prior_usd",
+      "label": "Sender net prior balance flow (USD)",
+      "mean_abs_shap": 0.06816,
+      "gain_share": 0.00905
+    },
+    {
+      "feature": "sender_secs_prev_tx",
+      "label": "Seconds since sender's last tx",
+      "mean_abs_shap": 0.06788,
+      "gain_share": 0.01636
+    },
+    {
+      "feature": "is_self_transfer",
+      "label": "Self-transfer (same account)",
+      "mean_abs_shap": 0.06784,
+      "gain_share": 0.03048
+    },
+    {
+      "feature": "is_cross_currency",
+      "label": "Cross-currency transfer",
+      "mean_abs_shap": 0.05507,
+      "gain_share": 0.06226
+    },
+    {
+      "feature": "sender_prev_same_amt",
+      "label": "Same amount as sender's prev tx",
+      "mean_abs_shap": 0.0527,
+      "gain_share": 0.06032
+    },
+    {
+      "feature": "is_structuring_band_usd",
+      "label": "Mid-band amount ($1k\u2013$50k USD)",
+      "mean_abs_shap": 0.05265,
+      "gain_share": 0.0332
+    },
+    {
+      "feature": "hour_cos",
+      "label": "Time of day (cos)",
+      "mean_abs_shap": 0.04666,
+      "gain_share": 0.00799
+    },
+    {
+      "feature": "recv_amt_ratio_mean",
+      "label": "Amount vs receiver avg ratio",
+      "mean_abs_shap": 0.04203,
+      "gain_share": 0.0029
+    },
+    {
+      "feature": "recv_secs_last_outflow",
+      "label": "Seconds since receiver sent funds",
+      "mean_abs_shap": 0.04065,
+      "gain_share": 0.00675
+    },
+    {
+      "feature": "recv_tx_1h",
+      "label": "Receiver tx count (past 1h)",
+      "mean_abs_shap": 0.03782,
+      "gain_share": 0.01707
+    },
+    {
+      "feature": "sender_passthrough_ratio",
+      "label": "Outflow / last inflow ratio",
+      "mean_abs_shap": 0.0356,
+      "gain_share": 0.01492
+    },
+    {
+      "feature": "pay_curr_id",
+      "label": "Payment currency",
+      "mean_abs_shap": 0.0298,
+      "gain_share": 0.0057
+    },
+    {
+      "feature": "sender_secs_last_inflow",
+      "label": "Pass-through gap (last inflow\u2192outflow)",
+      "mean_abs_shap": 0.02877,
+      "gain_share": 0.00933
+    },
+    {
+      "feature": "sender_last_inflow_usd",
+      "label": "Sender's last inflow (USD)",
+      "mean_abs_shap": 0.02567,
+      "gain_share": 0.00732
+    },
+    {
+      "feature": "is_reciprocal_prior",
+      "label": "Prior reverse transfer (B\u2192A)",
+      "mean_abs_shap": 0.02329,
+      "gain_share": 0.004
+    },
+    {
+      "feature": "recv_prior_mean_usd",
+      "label": "Receiver historical avg (USD)",
+      "mean_abs_shap": 0.02323,
+      "gain_share": 0.00191
+    },
+    {
+      "feature": "sender_vol_24h_usd",
+      "label": "Sender volume past 24h (USD)",
+      "mean_abs_shap": 0.01663,
+      "gain_share": 0.00818
+    },
+    {
+      "feature": "is_cross_bank",
+      "label": "Cross-bank transfer",
+      "mean_abs_shap": 0.01305,
+      "gain_share": 0.06994
+    },
+    {
+      "feature": "recv_vol_24h_usd",
+      "label": "Receiver volume past 24h (USD)",
+      "mean_abs_shap": 0.01293,
+      "gain_share": 0.00544
+    },
+    {
+      "feature": "recv_curr_id",
+      "label": "Receiving currency",
+      "mean_abs_shap": 0.0123,
+      "gain_share": 0.00781
+    },
+    {
+      "feature": "is_weekend",
+      "label": "Weekend transfer",
+      "mean_abs_shap": 0.01181,
+      "gain_share": 0.01272
+    },
+    {
+      "feature": "sender_amt_ratio_mean",
+      "label": "Amount vs sender avg ratio",
+      "mean_abs_shap": 0.01124,
+      "gain_share": 0.00384
+    },
+    {
+      "feature": "recv_tx_24h",
+      "label": "Receiver tx count (past 24h)",
+      "mean_abs_shap": 0.00622,
+      "gain_share": 0.00576
+    },
+    {
+      "feature": "hour_sin",
+      "label": "Time of day (sin)",
+      "mean_abs_shap": 0.00614,
+      "gain_share": 0.00081
+    },
+    {
+      "feature": "is_round_amount_usd",
+      "label": "Round USD amount",
+      "mean_abs_shap": 2e-05,
+      "gain_share": 3e-05
+    },
+    {
+      "feature": "is_near_threshold_usd",
+      "label": "Near $10k USD ($9k\u2013$10k)",
+      "mean_abs_shap": 0.0,
+      "gain_share": 0.0
+    }
+  ]
+}

@@ -1,0 +1,756 @@
+{
+  "dataset": "IBM AMLSim HI-Medium",
+  "audit": {
+    "raw_rows": 31898238,
+    "invalid_rows": 0,
+    "bad_ts": 0,
+    "bad_sender": 0,
+    "bad_receiver": 0,
+    "bad_amt_paid": 0,
+    "bad_amt_recv": 0,
+    "bad_label": 0,
+    "clean_unique_rows": 31898218,
+    "exact_duplicates_removed": 20
+  },
+  "summary": {
+    "total_rows": 31898218,
+    "total_positives": 35230,
+    "total_negatives": 31862988,
+    "positive_rate": 0.0011044504116186052,
+    "total_volume_usd": 10997160640778.977,
+    "avg_amount_usd": 344757.8369669107,
+    "median_amount_usd": 877.4915171305406,
+    "min_amount_usd": 9.487666027819082e-05,
+    "max_amount_usd": 104861052435.50752,
+    "min_ts": "2022-09-01 00:00:00",
+    "max_ts": "2022-09-28 15:58:00",
+    "self_transfers": 2561859,
+    "self_transfer_pos": 72,
+    "cross_bank": 29092611,
+    "cross_bank_pos": 34887,
+    "same_bank": 2805607,
+    "same_bank_pos": 343,
+    "cross_currency": 485137,
+    "cross_currency_pos": 0,
+    "unique_accounts": 2077023,
+    "unique_from_banks": 122391,
+    "unique_to_banks": 62855
+  },
+  "splits": [
+    {
+      "split": "train",
+      "transactions": 21149134,
+      "positives": 19760,
+      "rate": 0.0009343172160146131
+    },
+    {
+      "split": "validation",
+      "transactions": 3858864,
+      "positives": 4454,
+      "rate": 0.0011542256995841263
+    },
+    {
+      "split": "test_normal",
+      "transactions": 6883233,
+      "positives": 6932,
+      "rate": 0.0010070848974602488
+    },
+    {
+      "split": "test_tail",
+      "transactions": 6987,
+      "positives": 4084,
+      "rate": 0.5845140976098468
+    }
+  ],
+  "daily": [
+    {
+      "date": "2022-09-01",
+      "transactions": 4465985,
+      "positives": 1056,
+      "rate": 0.0002364539961509051,
+      "volume_usd": 3051709562562.003
+    },
+    {
+      "date": "2022-09-02",
+      "transactions": 3021258,
+      "positives": 1331,
+      "rate": 0.0004405449650443623,
+      "volume_usd": 1396479174060.9424
+    },
+    {
+      "date": "2022-09-03",
+      "transactions": 828957,
+      "positives": 1373,
+      "rate": 0.0016562982157096206,
+      "volume_usd": 213225122014.406
+    },
+    {
+      "date": "2022-09-04",
+      "transactions": 830607,
+      "positives": 1549,
+      "rate": 0.0018649012108012575,
+      "volume_usd": 151781377795.07797
+    },
+    {
+      "date": "2022-09-05",
+      "transactions": 1928597,
+      "positives": 1863,
+      "rate": 0.0009659871917253838,
+      "volume_usd": 442139623739.5853
+    },
+    {
+      "date": "2022-09-06",
+      "transactions": 1929090,
+      "positives": 2041,
+      "rate": 0.00105801180867663,
+      "volume_usd": 441739307334.359
+    },
+    {
+      "date": "2022-09-07",
+      "transactions": 1931014,
+      "positives": 2147,
+      "rate": 0.0011118510792775195,
+      "volume_usd": 411878594502.6338
+    },
+    {
+      "date": "2022-09-08",
+      "transactions": 1930608,
+      "positives": 2154,
+      "rate": 0.0011157106983913875,
+      "volume_usd": 485400483213.2967
+    },
+    {
+      "date": "2022-09-09",
+      "transactions": 2621002,
+      "positives": 2199,
+      "rate": 0.0008389921106508122,
+      "volume_usd": 909943649594.1531
+    },
+    {
+      "date": "2022-09-10",
+      "transactions": 831874,
+      "positives": 2081,
+      "rate": 0.0025015807682413444,
+      "volume_usd": 218996696530.67087
+    },
+    {
+      "date": "2022-09-11",
+      "transactions": 830142,
+      "positives": 1966,
+      "rate": 0.002368269524972836,
+      "volume_usd": 183614809154.85995
+    },
+    {
+      "date": "2022-09-12",
+      "transactions": 1930240,
+      "positives": 2179,
+      "rate": 0.0011288751657824933,
+      "volume_usd": 397228952686.29395
+    },
+    {
+      "date": "2022-09-13",
+      "transactions": 1928624,
+      "positives": 2275,
+      "rate": 0.001179597474676246,
+      "volume_usd": 397861099498.8425
+    },
+    {
+      "date": "2022-09-14",
+      "transactions": 1930953,
+      "positives": 2263,
+      "rate": 0.001171960166819182,
+      "volume_usd": 420711922935.54706
+    },
+    {
+      "date": "2022-09-15",
+      "transactions": 1930417,
+      "positives": 2253,
+      "rate": 0.0011671053456325758,
+      "volume_usd": 450297872938.06165
+    },
+    {
+      "date": "2022-09-16",
+      "transactions": 3021863,
+      "positives": 2416,
+      "rate": 0.0007995067943186041,
+      "volume_usd": 1392878139214.4302
+    },
+    {
+      "date": "2022-09-17",
+      "transactions": 2020,
+      "positives": 1199,
+      "rate": 0.5935643564356435,
+      "volume_usd": 23973042396.278275
+    },
+    {
+      "date": "2022-09-18",
+      "transactions": 1591,
+      "positives": 916,
+      "rate": 0.5757385292269013,
+      "volume_usd": 2542131482.3467546
+    },
+    {
+      "date": "2022-09-19",
+      "transactions": 1195,
+      "positives": 695,
+      "rate": 0.5815899581589958,
+      "volume_usd": 2936593532.188301
+    },
+    {
+      "date": "2022-09-20",
+      "transactions": 855,
+      "positives": 492,
+      "rate": 0.5754385964912281,
+      "volume_usd": 600189174.2737888
+    },
+    {
+      "date": "2022-09-21",
+      "transactions": 586,
+      "positives": 336,
+      "rate": 0.5733788395904437,
+      "volume_usd": 27337654.026661947
+    },
+    {
+      "date": "2022-09-22",
+      "transactions": 309,
+      "positives": 184,
+      "rate": 0.5954692556634305,
+      "volume_usd": 1140123019.2939296
+    },
+    {
+      "date": "2022-09-23",
+      "transactions": 134,
+      "positives": 84,
+      "rate": 0.6268656716417911,
+      "volume_usd": 1296403.296826428
+    },
+    {
+      "date": "2022-09-24",
+      "transactions": 104,
+      "positives": 65,
+      "rate": 0.625,
+      "volume_usd": 11841866.010510253
+    },
+    {
+      "date": "2022-09-25",
+      "transactions": 102,
+      "positives": 59,
+      "rate": 0.5784313725490197,
+      "volume_usd": 1862473.463478065
+    },
+    {
+      "date": "2022-09-26",
+      "transactions": 59,
+      "positives": 37,
+      "rate": 0.6271186440677966,
+      "volume_usd": 39529811.70103651
+    },
+    {
+      "date": "2022-09-27",
+      "transactions": 25,
+      "positives": 14,
+      "rate": 0.56,
+      "volume_usd": 242985.200053027
+    },
+    {
+      "date": "2022-09-28",
+      "transactions": 7,
+      "positives": 3,
+      "rate": 0.42857142857142855,
+      "volume_usd": 62204.39074296191
+    }
+  ],
+  "by_format": [
+    {
+      "payment_format": "ACH",
+      "transactions": 3868404,
+      "positives": 30746,
+      "rate": 0.00794798061422747,
+      "self_transfers": 477591,
+      "volume_usd": 3415060281956.4277
+    },
+    {
+      "payment_format": "Cheque",
+      "transactions": 12280058,
+      "positives": 2220,
+      "rate": 0.00018078090510647424,
+      "self_transfers": 10292,
+      "volume_usd": 4732449597248.972
+    },
+    {
+      "payment_format": "Credit Card",
+      "transactions": 8777816,
+      "positives": 1354,
+      "rate": 0.0001542524928752209,
+      "self_transfers": 7062,
+      "volume_usd": 31966669440.269936
+    },
+    {
+      "payment_format": "Cash",
+      "transactions": 3217531,
+      "positives": 666,
+      "rate": 0.00020699101267400376,
+      "self_transfers": 2375,
+      "volume_usd": 1667293496548.983
+    },
+    {
+      "payment_format": "Bitcoin",
+      "transactions": 689025,
+      "positives": 244,
+      "rate": 0.00035412358042161027,
+      "self_transfers": 117569,
+      "volume_usd": 283800059360.79663
+    },
+    {
+      "payment_format": "Reinvestment",
+      "transactions": 1945611,
+      "positives": 0,
+      "rate": 0.0,
+      "self_transfers": 1945611,
+      "volume_usd": 495575103056.43115
+    },
+    {
+      "payment_format": "Wire",
+      "transactions": 1119773,
+      "positives": 0,
+      "rate": 0.0,
+      "self_transfers": 1359,
+      "volume_usd": 371015433165.1962
+    }
+  ],
+  "by_currency": [
+    {
+      "currency": "US Dollar",
+      "transactions": 11688243,
+      "positives": 14292,
+      "rate": 0.0012227671857951618,
+      "per_usd": 1.0,
+      "volume_usd": 4213360295221.805
+    },
+    {
+      "currency": "Euro",
+      "transactions": 7315957,
+      "positives": 9710,
+      "rate": 0.001327235794305516,
+      "per_usd": 0.8533999997944698,
+      "volume_usd": 2306510895443.758
+    },
+    {
+      "currency": "Yuan",
+      "transactions": 2330638,
+      "positives": 2775,
+      "rate": 0.001190661097948287,
+      "per_usd": 6.697599998053649,
+      "volume_usd": 698115793156.5596
+    },
+    {
+      "currency": "Shekel",
+      "transactions": 1408707,
+      "positives": 658,
+      "rate": 0.0004670950027223546,
+      "per_usd": 3.37700000373495,
+      "volume_usd": 450132902527.71277
+    },
+    {
+      "currency": "Canadian Dollar",
+      "transactions": 1078358,
+      "positives": 605,
+      "rate": 0.0005610381709970158,
+      "per_usd": 1.3192999995314814,
+      "volume_usd": 294207826192.92914
+    },
+    {
+      "currency": "UK Pound",
+      "transactions": 1018575,
+      "positives": 1629,
+      "rate": 0.0015992931301082394,
+      "per_usd": 0.7742000020339854,
+      "volume_usd": 271407810222.87216
+    },
+    {
+      "currency": "Ruble",
+      "transactions": 975525,
+      "positives": 1457,
+      "rate": 0.0014935547525691294,
+      "per_usd": 77.80400000133953,
+      "volume_usd": 630966936242.8505
+    },
+    {
+      "currency": "Australian Dollar",
+      "transactions": 918569,
+      "positives": 737,
+      "rate": 0.0008023349361887893,
+      "per_usd": 1.4127999867260217,
+      "volume_usd": 296615544835.4989
+    },
+    {
+      "currency": "Yen",
+      "transactions": 856132,
+      "positives": 1114,
+      "rate": 0.001301201216634818,
+      "per_usd": 105.40000007039336,
+      "volume_usd": 499756419781.9801
+    },
+    {
+      "currency": "Swiss Franc",
+      "transactions": 844623,
+      "positives": 330,
+      "rate": 0.000390706859746893,
+      "per_usd": 0.9149999985623462,
+      "volume_usd": 228653267980.88388
+    },
+    {
+      "currency": "Mexican Peso",
+      "transactions": 841257,
+      "positives": 346,
+      "rate": 0.00041128929684983303,
+      "per_usd": 21.14310001643514,
+      "volume_usd": 227148437184.59192
+    },
+    {
+      "currency": "Rupee",
+      "transactions": 738718,
+      "positives": 830,
+      "rate": 0.0011235681274857252,
+      "per_usd": 73.44400001472121,
+      "volume_usd": 260808411788.82925
+    },
+    {
+      "currency": "Bitcoin",
+      "transactions": 688901,
+      "positives": 244,
+      "rate": 0.00035418732154547607,
+      "per_usd": 8.416937480262019e-05,
+      "volume_usd": 283773954034.31323
+    },
+    {
+      "currency": "Brazil Real",
+      "transactions": 629510,
+      "positives": 279,
+      "rate": 0.00044320185541135167,
+      "per_usd": 5.646499981459137,
+      "volume_usd": 171582212942.45822
+    },
+    {
+      "currency": "Saudi Riyal",
+      "transactions": 564505,
+      "positives": 224,
+      "rate": 0.000396807822782792,
+      "per_usd": 3.751099995848352,
+      "volume_usd": 164119933220.62164
+    }
+  ],
+  "amount_buckets": [
+    {
+      "bucket": "<$100",
+      "transactions": 5843689,
+      "positives": 652,
+      "rate": 0.00011157335717215615
+    },
+    {
+      "bucket": "$100\u2013$1k",
+      "transactions": 10711485,
+      "positives": 3899,
+      "rate": 0.0003640018167415629
+    },
+    {
+      "bucket": "$1k\u2013$9k",
+      "transactions": 9241136,
+      "positives": 16526,
+      "rate": 0.0017883082772507622
+    },
+    {
+      "bucket": "$9k\u2013$10k",
+      "transactions": 292783,
+      "positives": 1274,
+      "rate": 0.004351345535772227
+    },
+    {
+      "bucket": "$10k\u2013$50k",
+      "transactions": 3209040,
+      "positives": 11816,
+      "rate": 0.0036820980729439334
+    },
+    {
+      "bucket": "$50k\u2013$1M",
+      "transactions": 2008112,
+      "positives": 379,
+      "rate": 0.00018873449289681052
+    },
+    {
+      "bucket": ">=$1M",
+      "transactions": 591973,
+      "positives": 684,
+      "rate": 0.0011554581036635116
+    }
+  ],
+  "top_hubs": [
+    {
+      "account_key": "070:100428660",
+      "transactions": 1076979,
+      "positives": 1524,
+      "rate": 0.0014150693746117612,
+      "ach_count": 0,
+      "volume_usd": 318238297850.5604
+    },
+    {
+      "account_key": "070:1004286A8",
+      "transactions": 678929,
+      "positives": 955,
+      "rate": 0.0014066272025498984,
+      "ach_count": 0,
+      "volume_usd": 180228928062.31836
+    },
+    {
+      "account_key": "070:1004286F0",
+      "transactions": 208695,
+      "positives": 280,
+      "rate": 0.0013416708593881022,
+      "ach_count": 0,
+      "volume_usd": 64038518438.324295
+    },
+    {
+      "account_key": "070:1004289C0",
+      "transactions": 132783,
+      "positives": 193,
+      "rate": 0.001453499318436848,
+      "ach_count": 0,
+      "volume_usd": 33915196793.769176
+    },
+    {
+      "account_key": "070:100428858",
+      "transactions": 102358,
+      "positives": 164,
+      "rate": 0.001602219660407589,
+      "ach_count": 0,
+      "volume_usd": 27950075048.63577
+    },
+    {
+      "account_key": "070:100428810",
+      "transactions": 96007,
+      "positives": 133,
+      "rate": 0.001385315654066891,
+      "ach_count": 0,
+      "volume_usd": 26889738037.957497
+    },
+    {
+      "account_key": "070:1004287C8",
+      "transactions": 90963,
+      "positives": 139,
+      "rate": 0.0015280938403526708,
+      "ach_count": 0,
+      "volume_usd": 21266521867.892292
+    },
+    {
+      "account_key": "070:1004288A0",
+      "transactions": 87870,
+      "positives": 126,
+      "rate": 0.0014339364970979856,
+      "ach_count": 0,
+      "volume_usd": 30723685171.648888
+    },
+    {
+      "account_key": "070:100428738",
+      "transactions": 80578,
+      "positives": 100,
+      "rate": 0.0012410335327260544,
+      "ach_count": 0,
+      "volume_usd": 29287199828.289505
+    },
+    {
+      "account_key": "070:100428978",
+      "transactions": 79501,
+      "positives": 108,
+      "rate": 0.0013584734783210273,
+      "ach_count": 0,
+      "volume_usd": 25219050175.766434
+    },
+    {
+      "account_key": "070:1004288E8",
+      "transactions": 76693,
+      "positives": 113,
+      "rate": 0.0014734069602180121,
+      "ach_count": 0,
+      "volume_usd": 27050676152.76419
+    },
+    {
+      "account_key": "070:100428780",
+      "transactions": 71452,
+      "positives": 114,
+      "rate": 0.0015954766836477636,
+      "ach_count": 0,
+      "volume_usd": 20116922198.121902
+    },
+    {
+      "account_key": "070:100428A51",
+      "transactions": 63588,
+      "positives": 75,
+      "rate": 0.001179467824117758,
+      "ach_count": 0,
+      "volume_usd": 19062730377.522694
+    },
+    {
+      "account_key": "070:100428930",
+      "transactions": 59018,
+      "positives": 94,
+      "rate": 0.0015927344200074554,
+      "ach_count": 0,
+      "volume_usd": 21653232986.600506
+    },
+    {
+      "account_key": "070:100428A08",
+      "transactions": 55369,
+      "positives": 72,
+      "rate": 0.0013003666311473929,
+      "ach_count": 0,
+      "volume_usd": 16481473301.451654
+    }
+  ],
+  "hourly": [
+    {
+      "hour": 0,
+      "transactions": 3372880,
+      "positives": 1102,
+      "rate": 0.0003267237494366832
+    },
+    {
+      "hour": 1,
+      "transactions": 1238051,
+      "positives": 1025,
+      "rate": 0.0008279141973957454
+    },
+    {
+      "hour": 2,
+      "transactions": 1237519,
+      "positives": 1071,
+      "rate": 0.0008654412578715964
+    },
+    {
+      "hour": 3,
+      "transactions": 1240535,
+      "positives": 993,
+      "rate": 0.0008004610913839594
+    },
+    {
+      "hour": 4,
+      "transactions": 1241507,
+      "positives": 1029,
+      "rate": 0.0008288314121466894
+    },
+    {
+      "hour": 5,
+      "transactions": 1240382,
+      "positives": 1308,
+      "rate": 0.0010545138513780431
+    },
+    {
+      "hour": 6,
+      "transactions": 1238863,
+      "positives": 1308,
+      "rate": 0.0010558068164114999
+    },
+    {
+      "hour": 7,
+      "transactions": 1241455,
+      "positives": 1318,
+      "rate": 0.0010616574906057812
+    },
+    {
+      "hour": 8,
+      "transactions": 1238733,
+      "positives": 1616,
+      "rate": 0.0013045587709377242
+    },
+    {
+      "hour": 9,
+      "transactions": 1242274,
+      "positives": 1623,
+      "rate": 0.0013064750610573834
+    },
+    {
+      "hour": 10,
+      "transactions": 1238953,
+      "positives": 1651,
+      "rate": 0.0013325767805558403
+    },
+    {
+      "hour": 11,
+      "transactions": 1244850,
+      "positives": 2233,
+      "rate": 0.001793790416516046
+    },
+    {
+      "hour": 12,
+      "transactions": 1241198,
+      "positives": 2210,
+      "rate": 0.0017805378352204887
+    },
+    {
+      "hour": 13,
+      "transactions": 1238630,
+      "positives": 2176,
+      "rate": 0.001756779667858844
+    },
+    {
+      "hour": 14,
+      "transactions": 1244471,
+      "positives": 2057,
+      "rate": 0.001652911156627997
+    },
+    {
+      "hour": 15,
+      "transactions": 1237846,
+      "positives": 2017,
+      "rate": 0.0016294434041068113
+    },
+    {
+      "hour": 16,
+      "transactions": 1240367,
+      "positives": 2065,
+      "rate": 0.001664829844715314
+    },
+    {
+      "hour": 17,
+      "transactions": 1240446,
+      "positives": 1679,
+      "rate": 0.0013535454183414674
+    },
+    {
+      "hour": 18,
+      "transactions": 1241819,
+      "positives": 1646,
+      "rate": 0.0013254749685743252
+    },
+    {
+      "hour": 19,
+      "transactions": 1238812,
+      "positives": 1656,
+      "rate": 0.0013367645776760316
+    },
+    {
+      "hour": 20,
+      "transactions": 1241063,
+      "positives": 852,
+      "rate": 0.0006865082594517764
+    },
+    {
+      "hour": 21,
+      "transactions": 1239446,
+      "positives": 827,
+      "rate": 0.0006672335866185376
+    },
+    {
+      "hour": 22,
+      "transactions": 1239799,
+      "positives": 885,
+      "rate": 0.0007138253862117972
+    },
+    {
+      "hour": 23,
+      "transactions": 1238319,
+      "positives": 883,
+      "rate": 0.0007130634351891557
+    }
+  ],
+  "ingest_seconds": 122.61
+}
