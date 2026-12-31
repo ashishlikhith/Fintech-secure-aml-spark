@@ -29,9 +29,84 @@ def utc_now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+TEST_ALERTS_PARQUET = ARTIFACTS_DIR / "alerts" / "test_alerts.parquet"
+EDA_OVERVIEW_JSON = ARTIFACTS_DIR / "metrics" / "eda_overview.json"
+
+
+def has_full_duckdb() -> bool:
+    return DUCKDB_PATH.is_file()
+
+
 def get_duckdb() -> duckdb.DuckDBPyConnection:
-    """Open a fresh read-only DuckDB connection (safe for concurrent FastAPI reads)."""
-    return duckdb.connect(str(DUCKDB_PATH), read_only=True)
+    """Open a read-only connection to data/aml.duckdb, or an artifact-backed in-memory fallback."""
+    if DUCKDB_PATH.is_file():
+        return duckdb.connect(str(DUCKDB_PATH), read_only=True)
+
+    con = duckdb.connect(":memory:")
+    if TEST_ALERTS_PARQUET.is_file():
+        pq_posix = TEST_ALERTS_PARQUET.resolve().as_posix().replace("'", "''")
+        con.execute(f"CREATE VIEW test_alerts AS SELECT * FROM read_parquet('{pq_posix}')")
+    else:
+        con.execute(
+            """
+            CREATE TABLE test_alerts (
+                tx_id BIGINT, ts TIMESTAMP, split VARCHAR, sender_key VARCHAR, receiver_key VARCHAR,
+                from_bank VARCHAR, to_bank VARCHAR, amt_paid DOUBLE, amt_usd DOUBLE,
+                pay_curr VARCHAR, recv_curr VARCHAR, pay_fmt VARCHAR, label TINYINT,
+                raw_score FLOAT, calibrated_prob FLOAT, risk_band VARCHAR, top_reasons_json VARCHAR
+            )
+            """
+        )
+
+    if EDA_OVERVIEW_JSON.is_file():
+        eda = json.loads(EDA_OVERVIEW_JSON.read_text(encoding="utf-8"))
+        con.execute(
+            "CREATE TABLE daily_stats (tx_date DATE, tx_count BIGINT, positives BIGINT, rate DOUBLE, volume_usd DOUBLE)"
+        )
+        for row in eda.get("daily") or []:
+            con.execute(
+                "INSERT INTO daily_stats VALUES (?, ?, ?, ?, ?)",
+                [row["date"], int(row["transactions"]), int(row["positives"]), float(row["rate"]), float(row["volume_usd"])],
+            )
+        con.execute(
+            "CREATE TABLE format_stats (pay_fmt VARCHAR, tx_count BIGINT, positives BIGINT, rate DOUBLE, self_transfers BIGINT, volume_usd DOUBLE)"
+        )
+        for row in eda.get("by_format") or []:
+            con.execute(
+                "INSERT INTO format_stats VALUES (?, ?, ?, ?, ?, ?)",
+                [
+                    row["payment_format"],
+                    int(row["transactions"]),
+                    int(row["positives"]),
+                    float(row["rate"]),
+                    int(row.get("self_transfers", 0)),
+                    float(row["volume_usd"]),
+                ],
+            )
+        con.execute(
+            "CREATE TABLE currency_stats (pay_curr VARCHAR, tx_count BIGINT, positives BIGINT, rate DOUBLE, volume_usd DOUBLE)"
+        )
+        for row in eda.get("by_currency") or []:
+            con.execute(
+                "INSERT INTO currency_stats VALUES (?, ?, ?, ?, ?)",
+                [row["currency"], int(row["transactions"]), int(row["positives"]), float(row["rate"]), float(row["volume_usd"])],
+            )
+        con.execute(
+            "CREATE TABLE top_hubs (account_key VARCHAR, tx_count BIGINT, positives BIGINT, rate DOUBLE, ach_count BIGINT, volume_usd DOUBLE)"
+        )
+        for row in eda.get("top_hubs") or []:
+            con.execute(
+                "INSERT INTO top_hubs VALUES (?, ?, ?, ?, ?, ?)",
+                [
+                    row["account_key"],
+                    int(row["transactions"]),
+                    int(row["positives"]),
+                    float(row["rate"]),
+                    int(row.get("ach_count", 0)),
+                    float(row["volume_usd"]),
+                ],
+            )
+    return con
 
 
 def init_sqlite() -> None:

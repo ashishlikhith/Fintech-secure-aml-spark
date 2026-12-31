@@ -34,6 +34,7 @@ from backend.db import (
     get_notes,
     get_sqlite,
     get_upload_job,
+    has_full_duckdb,
     init_sqlite,
     list_upload_jobs,
     set_disposition,
@@ -665,6 +666,109 @@ def investigate_case(tx_id: int) -> dict[str, Any]:
             """,
             [tx_id],
         ).fetchone()
+
+        table_names = {r[0] for r in con.execute("SHOW TABLES").fetchall()}
+        if "transactions" not in table_names:
+            if not alert_row:
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"Transaction {tx_id} not found in test_alerts (full transactions DB not installed).",
+                )
+            disp = get_dispositions_map([tx_id]).get(tx_id)
+            notes = get_notes(tx_id)
+            return {
+                "tx": {
+                    "tx_id": int(alert_row[0]),
+                    "ts": _json_safe(alert_row[1]),
+                    "sender_key": alert_row[3],
+                    "receiver_key": alert_row[4],
+                    "from_bank": alert_row[5],
+                    "to_bank": alert_row[6],
+                    "amt_paid": float(alert_row[7]),
+                    "amt_recv": float(alert_row[7]),
+                    "pay_curr": alert_row[9],
+                    "recv_curr": alert_row[10],
+                    "pay_fmt": alert_row[11],
+                    "amt_usd": float(alert_row[8]),
+                    "amt_recv_usd": float(alert_row[8]),
+                    "label": int(alert_row[12]),
+                },
+                "alert": {
+                    "tx_id": int(alert_row[0]),
+                    "ts": _json_safe(alert_row[1]),
+                    "split": alert_row[2],
+                    "sender_key": alert_row[3],
+                    "receiver_key": alert_row[4],
+                    "from_bank": alert_row[5],
+                    "to_bank": alert_row[6],
+                    "amt_paid": float(alert_row[7]),
+                    "amt_usd": float(alert_row[8]),
+                    "pay_curr": alert_row[9],
+                    "recv_curr": alert_row[10],
+                    "pay_fmt": alert_row[11],
+                    "label": int(alert_row[12]),
+                    "raw_score": float(alert_row[13]),
+                    "calibrated_prob": float(alert_row[14]),
+                    "risk_band": alert_row[15],
+                    "top_reasons": json.loads(alert_row[16]) if alert_row[16] else [],
+                },
+                "features": {},
+                "graph": {
+                    "nodes": [
+                        {
+                            "id": alert_row[3],
+                            "account_id": 0,
+                            "bank": alert_row[5],
+                            "short_acct": alert_row[3].split(":")[-1][-6:],
+                            "role": "sender",
+                            "tx_count": 1,
+                            "total_usd": float(alert_row[8]),
+                            "has_positive": int(alert_row[12]) == 1,
+                        },
+                        {
+                            "id": alert_row[4],
+                            "account_id": 1,
+                            "bank": alert_row[6],
+                            "short_acct": alert_row[4].split(":")[-1][-6:],
+                            "role": "receiver",
+                            "tx_count": 1,
+                            "total_usd": float(alert_row[8]),
+                            "has_positive": int(alert_row[12]) == 1,
+                        },
+                    ],
+                    "edges": [
+                        {
+                            "tx_id": int(alert_row[0]),
+                            "ts": _json_safe(alert_row[1]),
+                            "source": alert_row[3],
+                            "target": alert_row[4],
+                            "amt_usd": round(float(alert_row[8]), 2),
+                            "pay_fmt": alert_row[11],
+                            "pay_curr": alert_row[9],
+                            "label": int(alert_row[12]),
+                            "is_focus": True,
+                            "hop": 1,
+                            "is_prior": True,
+                        }
+                    ],
+                },
+                "timeline": [
+                    {
+                        "tx_id": int(alert_row[0]),
+                        "ts": _json_safe(alert_row[1]),
+                        "sender_key": alert_row[3],
+                        "receiver_key": alert_row[4],
+                        "amt_usd": round(float(alert_row[8]), 2),
+                        "pay_fmt": alert_row[11],
+                        "pay_curr": alert_row[9],
+                        "label": int(alert_row[12]),
+                        "role": "sender_out",
+                        "is_focus": True,
+                    }
+                ],
+                "disposition": disp or {"status": "new", "updated_at": None},
+                "notes": notes,
+            }
 
         tx_row = con.execute(
             """
