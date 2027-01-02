@@ -4,8 +4,24 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { AlertCircle, ArrowUpRight, ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from 'lucide-react'
 import { api, fmtFixed, fmtInt, fmtUsd } from '../api'
 import { DispositionTag, RiskTag } from '../components/Badges'
+import { MetricHint } from '../components/MetricHint'
 import { ShapWaterfall } from '../components/ShapWaterfall'
 import type { AlertItem, DispositionStatus, ThresholdPreviewResponse } from '../types'
+
+function buildPlainAlertSummary(item: AlertItem): string {
+  const drivers = item.top_reasons.filter((r) => r.shap > 0).slice(0, 2)
+  const driverText =
+    drivers.length === 2
+      ? `${drivers[0].label.toLowerCase()} and ${drivers[1].label.toLowerCase()}`
+      : drivers.length === 1
+        ? drivers[0].label.toLowerCase()
+        : 'unusual prior transfer patterns'
+  const splitNote =
+    item.split === 'test_tail'
+      ? ' This record occurred inside the collapsed Sep 17–28 tail period, where base risk was sharply higher.'
+      : ''
+  return `This ${item.pay_fmt} transfer of ${fmtUsd(item.amt_usd)} (${item.pay_curr}) from ${item.sender_key} to ${item.receiver_key} received a risk score of ${item.raw_score.toFixed(4)} (${item.risk_band} band), driven primarily by ${driverText}.${splitNote}`
+}
 
 export function AlertsPage() {
   const [items, setItems] = useState<AlertItem[]>([])
@@ -119,9 +135,10 @@ export function AlertsPage() {
     <>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Alert Triage Queue</h1>
+          <h1 className="page-title">Alert Triage</h1>
           <p className="page-subtitle">
-            30,000 highest-risk held-out test transactions with exact TreeSHAP explanations and persistent SQLite analyst dispositions.
+            30,000 highest-risk held-out evaluation transfers prioritized by risk score, with plain-English explanations
+            and local SQLite review statuses.
           </p>
         </div>
         <div className="header-actions">
@@ -133,8 +150,8 @@ export function AlertsPage() {
       <section className="surface" aria-label="Operating threshold simulator">
         <div className="section-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <SlidersHorizontal size={15} strokeWidth={1.6} style={{ color: 'var(--accent)' }} />
-            <h2 className="section-title">Operating Threshold &amp; Analyst Budget Simulator</h2>
+            <SlidersHorizontal size={15} strokeWidth={1.6} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+            <h2 className="section-title">Operating Threshold &amp; Workload Simulator</h2>
           </div>
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'var(--text-secondary)', cursor: 'pointer' }}>
             <input
@@ -152,10 +169,10 @@ export function AlertsPage() {
         <div className="grid-asymmetric" style={{ alignItems: 'center', gap: 24 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}>
-              <span style={{ color: 'var(--text-secondary)' }}>Model raw score cutoff</span>
+              <span style={{ color: 'var(--text-secondary)' }}>Model score cutoff</span>
               <span className="mono" style={{ fontWeight: 500, color: 'var(--text-primary)' }}>
                 {threshold.toFixed(4)}
-                {Math.abs(threshold - 0.30735) < 0.01 ? ' (val best-F1)' : ''}
+                {Math.abs(threshold - 0.30735) < 0.01 ? ' (validation best F1)' : ''}
               </span>
             </div>
             <input
@@ -171,8 +188,8 @@ export function AlertsPage() {
               className="range-slider"
               aria-label="Raw score alert threshold"
             />
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'var(--text-muted)' }}>
-              <span>High Recall (0.01)</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11.5, color: 'var(--text-muted)' }}>
+              <span>Catch more (0.01)</span>
               <button
                 type="button"
                 className="btn btn-sm btn-subtle"
@@ -181,9 +198,9 @@ export function AlertsPage() {
                   setPage(1)
                 }}
               >
-                Reset val F1 (0.307)
+                Reset best F1 (0.307)
               </button>
-              <span>High Precision (0.99)</span>
+              <span>Fewer false alarms (0.99)</span>
             </div>
           </div>
 
@@ -198,7 +215,13 @@ export function AlertsPage() {
               </span>
             </div>
             <div className="kpi-cell" style={{ padding: '12px 14px' }}>
-              <span className="kpi-label">Precision</span>
+              <span className="kpi-label">
+                Precision
+                <MetricHint
+                  label="Precision"
+                  explanation="Of the alerts flagged at this cutoff, what share matched laundering labels in the evaluation data."
+                />
+              </span>
               <span className="kpi-value positive" style={{ fontSize: 18 }}>
                 {selMetric ? `${(selMetric.precision * 100).toFixed(1)}%` : '—'}
               </span>
@@ -207,16 +230,28 @@ export function AlertsPage() {
               </span>
             </div>
             <div className="kpi-cell" style={{ padding: '12px 14px' }}>
-              <span className="kpi-label">Recall</span>
+              <span className="kpi-label">
+                Recall
+                <MetricHint
+                  label="Recall"
+                  explanation="Of all suspicious transactions in the test period, what share are caught at this cutoff."
+                />
+              </span>
               <span className="kpi-value accent" style={{ fontSize: 18 }}>
                 {selMetric ? `${(selMetric.recall * 100).toFixed(1)}%` : '—'}
               </span>
               <span className="kpi-note mono" style={{ fontSize: 11 }}>
-                {selMetric ? `FN ${fmtInt(selMetric.fn)}` : ''}
+                {selMetric ? `Missed ${fmtInt(selMetric.fn)}` : ''}
               </span>
             </div>
             <div className="kpi-cell" style={{ padding: '12px 14px' }}>
-              <span className="kpi-label">F1 Score</span>
+              <span className="kpi-label">
+                F1 Score
+                <MetricHint
+                  label="F1 Score"
+                  explanation="Single balance metric combining Precision and Recall (1.0 is perfect)."
+                />
+              </span>
               <span className="kpi-value" style={{ fontSize: 18 }}>
                 {selMetric ? fmtFixed(selMetric.f1, 4) : '—'}
               </span>
@@ -229,8 +264,8 @@ export function AlertsPage() {
       </section>
 
       {error && (
-        <div className="callout critical">
-          <AlertCircle size={16} />
+        <div className="callout critical" role="alert">
+          <AlertCircle size={16} aria-hidden="true" />
           <div>{error}</div>
         </div>
       )}
@@ -247,7 +282,7 @@ export function AlertsPage() {
             }}
           >
             <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
-              <Search size={14} style={{ position: 'absolute', left: 10, color: 'var(--text-muted)', pointerEvents: 'none' }} />
+              <Search size={14} style={{ position: 'absolute', left: 10, color: 'var(--text-muted)', pointerEvents: 'none' }} aria-hidden="true" />
               <input
                 type="text"
                 className="input"
@@ -255,6 +290,7 @@ export function AlertsPage() {
                 placeholder="Search tx_id, account, bank..."
                 value={searchDraft}
                 onChange={(e) => setSearchDraft(e.target.value)}
+                aria-label="Search transactions"
               />
             </div>
 
@@ -303,7 +339,7 @@ export function AlertsPage() {
               <tr>
                 <th className="num" onClick={() => toggleSort('tx_id')} style={{ cursor: 'pointer' }}>TX ID</th>
                 <th onClick={() => toggleSort('ts')} style={{ cursor: 'pointer' }}>Time / Split</th>
-                <th>Sender -&gt; Receiver</th>
+                <th>Sender → Receiver</th>
                 <th>Fmt</th>
                 <th className="num" onClick={() => toggleSort('amt_usd')} style={{ cursor: 'pointer' }}>USD</th>
                 <th className="num" onClick={() => toggleSort('raw_score')} style={{ cursor: 'pointer' }}>Score</th>
@@ -323,7 +359,7 @@ export function AlertsPage() {
               ) : items.length === 0 ? (
                 <tr>
                   <td colSpan={10}>
-                    <div className="empty-state">No alerts match these filters.</div>
+                    <div className="empty-state">No alerts match these filters. Try widening the cutoff or clearing a filter.</div>
                   </td>
                 </tr>
               ) : (
@@ -347,7 +383,7 @@ export function AlertsPage() {
                       <td>
                         <div className="mono" style={{ fontSize: 11, lineHeight: 1.35 }}>
                           <div>{it.sender_key}</div>
-                          <div style={{ color: 'var(--text-muted)' }}>-&gt; {it.receiver_key}</div>
+                          <div style={{ color: 'var(--text-muted)' }}>→ {it.receiver_key}</div>
                         </div>
                       </td>
                       <td style={{ fontSize: 12 }}>{it.pay_fmt}</td>
@@ -402,10 +438,10 @@ export function AlertsPage() {
           </span>
           <div style={{ display: 'flex', gap: 6 }}>
             <button type="button" className="btn btn-sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-              <ChevronLeft size={14} /> Prev
+              <ChevronLeft size={14} aria-hidden="true" /> Prev
             </button>
             <button type="button" className="btn btn-sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
-              Next <ChevronRight size={14} />
+              Next <ChevronRight size={14} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -425,11 +461,13 @@ export function AlertsPage() {
             />
             <motion.aside
               className="drawer-panel"
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Quick investigation for transaction ${selected.tx_id}`}
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-              aria-label="Quick transaction investigation"
             >
               <div className="drawer-header">
                 <div>
@@ -441,18 +479,35 @@ export function AlertsPage() {
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                   <Link to={`/investigate/${selected.tx_id}`} className="btn btn-sm btn-primary">
                     Full Case View
-                    <ArrowUpRight size={13} />
+                    <ArrowUpRight size={13} aria-hidden="true" />
                   </Link>
                   <button type="button" className="btn btn-sm btn-icon" onClick={() => setSelected(null)} aria-label="Close drawer">
-                    <X size={15} />
+                    <X size={15} aria-hidden="true" />
                   </button>
                 </div>
               </div>
 
               <div className="drawer-body">
+                {/* Plain-English summary */}
+                <div className="callout">
+                  <AlertCircle size={15} aria-hidden="true" />
+                  <div>
+                    <strong style={{ display: 'block', marginBottom: 2, color: 'var(--text-primary)' }}>
+                      Why this alert deserves attention
+                    </strong>
+                    {buildPlainAlertSummary(selected)}
+                  </div>
+                </div>
+
                 <div className="kpi-strip cols-3">
                   <div className="kpi-cell" style={{ padding: 12 }}>
-                    <span className="kpi-label">Raw Score</span>
+                    <span className="kpi-label">
+                      Raw Score
+                      <MetricHint
+                        label="Model risk score"
+                        explanation="Higher values mean the transaction resembles historical laundering patterns more closely."
+                      />
+                    </span>
                     <span className="kpi-value critical" style={{ fontSize: 18 }}>{selected.raw_score.toFixed(4)}</span>
                   </div>
                   <div className="kpi-cell" style={{ padding: 12 }}>
@@ -460,7 +515,13 @@ export function AlertsPage() {
                     <span className="kpi-value" style={{ fontSize: 18 }}>{fmtUsd(selected.amt_usd)}</span>
                   </div>
                   <div className="kpi-cell" style={{ padding: 12 }}>
-                    <span className="kpi-label">Calibrated Prob</span>
+                    <span className="kpi-label">
+                      Calib. Prob
+                      <MetricHint
+                        label="Calibrated probability"
+                        explanation="Estimated likelihood of a positive label on traffic matching the HI-Medium evaluation window."
+                      />
+                    </span>
                     <span className="kpi-value" style={{ fontSize: 18 }}>{(selected.calibrated_prob * 100).toFixed(1)}%</span>
                   </div>
                 </div>
@@ -479,7 +540,7 @@ export function AlertsPage() {
                     <div>{selected.pay_fmt} · {selected.pay_curr}</div>
                   </div>
                   <div>
-                    <div style={{ color: 'var(--text-muted)', fontSize: 11.5 }}>Ground-truth label</div>
+                    <div style={{ color: 'var(--text-muted)', fontSize: 11.5 }}>Evaluation label</div>
                     <div>{selected.label === 1 ? 'Labeled Laundering' : 'Legitimate / Normal'}</div>
                   </div>
                 </div>
@@ -491,7 +552,7 @@ export function AlertsPage() {
 
                 <div style={{ borderTop: '1px solid var(--border)', paddingTop: 14 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                    <span className="section-title">Analyst Disposition</span>
+                    <span className="section-title">Analyst Disposition (Local SQLite)</span>
                     <DispositionTag status={selected.status} />
                   </div>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>

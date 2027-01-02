@@ -2,10 +2,15 @@ import { useMemo, useState } from 'react'
 import { fmtUsd } from '../api'
 import type { GraphEdge, GraphNode } from '../types'
 
+export type GraphFilterMode = 'all' | 'positive' | 'hop1'
+
 interface EgoGraphProps {
   nodes: GraphNode[]
   edges: GraphEdge[]
   focusTxId: number
+  filterMode?: GraphFilterMode
+  selectedNodeId?: string | null
+  onSelectNode?: (node: GraphNode | null) => void
   onSelectEdge?: (txId: number) => void
 }
 
@@ -14,17 +19,47 @@ interface PositionedNode extends GraphNode {
   y: number
 }
 
-export function EgoGraph({ nodes, edges, focusTxId, onSelectEdge }: EgoGraphProps) {
+export function EgoGraph({
+  nodes,
+  edges,
+  focusTxId,
+  filterMode = 'all',
+  selectedNodeId = null,
+  onSelectNode,
+  onSelectEdge,
+}: EgoGraphProps) {
   const [hoveredNode, setHoveredNode] = useState<string | null>(null)
   const [hoveredEdge, setHoveredEdge] = useState<number | null>(null)
 
   const W = 760
   const H = 370
 
+  const visibleEdges = useMemo(() => {
+    if (filterMode === 'positive') {
+      return edges.filter((e) => e.label === 1 || e.is_focus || e.tx_id === focusTxId)
+    }
+    if (filterMode === 'hop1') {
+      return edges.filter((e) => e.hop <= 1 || e.is_focus || e.tx_id === focusTxId)
+    }
+    return edges
+  }, [edges, filterMode, focusTxId])
+
+  const visibleNodes = useMemo(() => {
+    const keepIds = new Set<string>()
+    nodes.forEach((n) => {
+      if (n.role === 'sender' || n.role === 'receiver') keepIds.add(n.id)
+    })
+    visibleEdges.forEach((e) => {
+      keepIds.add(e.source)
+      keepIds.add(e.target)
+    })
+    return nodes.filter((n) => keepIds.has(n.id))
+  }, [nodes, visibleEdges])
+
   const { posNodes, posMap } = useMemo(() => {
-    const sender = nodes.find((n) => n.role === 'sender')
-    const receiver = nodes.find((n) => n.role === 'receiver')
-    const others = nodes.filter((n) => n.role !== 'sender' && n.role !== 'receiver')
+    const sender = visibleNodes.find((n) => n.role === 'sender')
+    const receiver = visibleNodes.find((n) => n.role === 'receiver')
+    const others = visibleNodes.filter((n) => n.role !== 'sender' && n.role !== 'receiver')
 
     const placed: PositionedNode[] = []
     if (sender && receiver && sender.id === receiver.id) {
@@ -34,14 +69,13 @@ export function EgoGraph({ nodes, edges, focusTxId, onSelectEdge }: EgoGraphProp
       if (receiver) placed.push({ ...receiver, x: W * 0.64, y: H * 0.5 })
     }
 
-    // Partition neighbors left (attached primarily to sender) vs right (attached to receiver).
     const sId = sender?.id
     const rId = receiver?.id
     const leftPeers: GraphNode[] = []
     const rightPeers: GraphNode[] = []
     others.forEach((n, idx) => {
-      const touchesSender = edges.some((e) => (e.source === n.id && e.target === sId) || (e.target === n.id && e.source === sId))
-      const touchesRecv = edges.some((e) => (e.source === n.id && e.target === rId) || (e.target === n.id && e.source === rId))
+      const touchesSender = visibleEdges.some((e) => (e.source === n.id && e.target === sId) || (e.target === n.id && e.source === sId))
+      const touchesRecv = visibleEdges.some((e) => (e.source === n.id && e.target === rId) || (e.target === n.id && e.source === rId))
       if (touchesSender && !touchesRecv) leftPeers.push(n)
       else if (touchesRecv && !touchesSender) rightPeers.push(n)
       else (idx % 2 === 0 ? leftPeers : rightPeers).push(n)
@@ -67,10 +101,11 @@ export function EgoGraph({ nodes, edges, focusTxId, onSelectEdge }: EgoGraphProp
     const map = new Map<string, PositionedNode>()
     placed.forEach((p) => map.set(p.id, p))
     return { posNodes: placed, posMap: map }
-  }, [nodes, edges])
+  }, [visibleNodes, visibleEdges])
 
-  const activeEdge = edges.find((e) => e.tx_id === hoveredEdge)
-  const activeNode = hoveredNode ? posMap.get(hoveredNode) : null
+  const activeEdge = visibleEdges.find((e) => e.tx_id === hoveredEdge)
+  const focusNodeId = hoveredNode ?? selectedNodeId
+  const activeNode = focusNodeId ? posMap.get(focusNodeId) : null
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -83,7 +118,7 @@ export function EgoGraph({ nodes, edges, focusTxId, onSelectEdge }: EgoGraphProp
           background: 'var(--bg-canvas)',
         }}
       >
-        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', minWidth: 520, height: 340, display: 'block' }} role="img" aria-label="Transaction ego network graph">
+        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', minWidth: 520, height: 340, display: 'block' }} role="img" aria-label="Interactive transaction ego network graph">
           <defs>
             <marker id="arrow-muted" markerWidth="6" markerHeight="6" refX="14" refY="3" orient="auto">
               <path d="M0,0 L6,3 L0,6 Z" fill="var(--chart-axis)" opacity="0.55" />
@@ -97,18 +132,18 @@ export function EgoGraph({ nodes, edges, focusTxId, onSelectEdge }: EgoGraphProp
           </defs>
 
           {/* Directed Edges */}
-          {edges.map((e, idx) => {
+          {visibleEdges.map((e, idx) => {
             const s = posMap.get(e.source)
             const t = posMap.get(e.target)
             if (!s || !t) return null
             const isSelf = s.id === t.id
             const isFocus = e.tx_id === focusTxId || e.is_focus
-            const isConnected = hoveredNode && (e.source === hoveredNode || e.target === hoveredNode)
+            const isConnected = focusNodeId && (e.source === focusNodeId || e.target === focusNodeId)
             const isHov = hoveredEdge === e.tx_id
-            const dim = (hoveredNode && !isConnected) || (hoveredEdge !== null && !isHov)
+            const dim = (focusNodeId && !isConnected) || (hoveredEdge !== null && !isHov)
             const strokeColor = e.label === 1 ? 'var(--critical)' : isFocus ? 'var(--accent)' : 'var(--chart-axis)'
-            const opacity = dim ? 0.14 : isFocus || isHov ? 0.95 : e.label === 1 ? 0.72 : 0.32
-            const sw = isFocus || isHov ? 2.6 : e.label === 1 ? 1.8 : 1.15
+            const opacity = dim ? 0.14 : isFocus || isHov ? 0.96 : e.label === 1 ? 0.78 : 0.36
+            const sw = isFocus || isHov ? 2.6 : e.label === 1 ? 1.85 : 1.15
             const marker = e.label === 1 ? 'url(#arrow-pos)' : isFocus ? 'url(#arrow-focus)' : 'url(#arrow-muted)'
 
             if (isSelf) {
@@ -158,37 +193,63 @@ export function EgoGraph({ nodes, edges, focusTxId, onSelectEdge }: EgoGraphProp
           {/* Nodes */}
           {posNodes.map((n) => {
             const isFocal = n.role === 'sender' || n.role === 'receiver'
+            const isSelected = selectedNodeId === n.id
+            const isHov = hoveredNode === n.id
             const r = isFocal ? 16 : n.role === 'hop1' ? 9 : 7
             const fill =
               n.role === 'sender'
                 ? 'var(--accent)'
                 : n.role === 'receiver'
-                  ? 'var(--highlight)'
+                  ? 'var(--bg-card)'
                   : n.has_positive
                     ? 'var(--critical)'
                     : 'var(--bg-card)'
-            const stroke = isFocal ? 'var(--bg-card)' : n.has_positive ? 'var(--critical)' : 'var(--border-strong)'
-            const isHov = hoveredNode === n.id
+            const stroke =
+              isSelected
+                ? 'var(--highlight)'
+                : n.role === 'receiver'
+                  ? 'var(--highlight)'
+                  : isFocal
+                    ? 'var(--bg-card)'
+                    : n.has_positive
+                      ? 'var(--critical)'
+                      : 'var(--border-strong)'
+            const sw = isSelected ? 3.2 : n.role === 'receiver' || isFocal ? 2.5 : 1.5
 
             return (
               <g
                 key={n.id}
+                className="ego-node"
                 transform={`translate(${n.x}, ${n.y})`}
+                role="button"
+                tabIndex={0}
+                aria-label={`${n.role} account ${n.id}, ${n.tx_count} transactions`}
                 onMouseEnter={() => setHoveredNode(n.id)}
                 onMouseLeave={() => setHoveredNode(null)}
+                onClick={() => onSelectNode?.(isSelected ? null : n)}
+                onKeyDown={(ev) => {
+                  if (ev.key === 'Enter' || ev.key === ' ') {
+                    ev.preventDefault()
+                    onSelectNode?.(isSelected ? null : n)
+                  }
+                }}
                 style={{ cursor: 'pointer' }}
               >
-                <circle r={isHov ? r + 2.5 : r} fill={fill} stroke={stroke} strokeWidth={isFocal ? 2.5 : 1.5} />
+                <circle r={r + 5} className="ego-focus-ring" />
+                <circle r={isHov || isSelected ? r + 2.5 : r} fill={fill} stroke={stroke} strokeWidth={sw} />
+                {n.role === 'receiver' && (
+                  <circle r={4.5} fill="var(--highlight)" />
+                )}
                 {isFocal && (
                   <>
                     <rect
-                      x={-28}
+                      x={-29}
                       y={-r - 23}
-                      width={56}
+                      width={58}
                       height={16}
                       rx={4}
                       fill="var(--bg-canvas)"
-                      fillOpacity={0.92}
+                      fillOpacity={0.95}
                     />
                     <text
                       y={-r - 11}
@@ -201,17 +262,17 @@ export function EgoGraph({ nodes, edges, focusTxId, onSelectEdge }: EgoGraphProp
                     </text>
                     <rect
                       x={-Math.max(48, n.id.length * 3.6 + 10)}
-                      y={r + 4}
+                      y={r + 5}
                       width={Math.max(96, n.id.length * 7.2 + 20)}
                       height={18}
                       rx={4}
                       fill="var(--bg-canvas)"
-                      fillOpacity={0.94}
+                      fillOpacity={0.96}
                       stroke="var(--border)"
                       strokeWidth={0.75}
                     />
                     <text
-                      y={r + 16.5}
+                      y={r + 17.5}
                       textAnchor="middle"
                       fontSize="10.5"
                       fontFamily="var(--font-mono)"
@@ -235,7 +296,7 @@ export function EgoGraph({ nodes, edges, focusTxId, onSelectEdge }: EgoGraphProp
             Sender
           </span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ width: 9, height: 9, borderRadius: '50%', background: 'var(--highlight)', display: 'inline-block' }} />
+            <span style={{ width: 9, height: 9, borderRadius: '50%', border: '2px solid var(--highlight)', background: 'var(--bg-card)', display: 'inline-block' }} />
             Receiver
           </span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -253,7 +314,7 @@ export function EgoGraph({ nodes, edges, focusTxId, onSelectEdge }: EgoGraphProp
             ? `TX #${activeEdge.tx_id} · ${activeEdge.pay_fmt} · ${fmtUsd(activeEdge.amt_usd)} · ${activeEdge.label === 1 ? 'Labeled Positive' : 'Normal'}`
             : activeNode
               ? `${activeNode.id} · ${activeNode.tx_count} local tx · ${fmtUsd(activeNode.total_usd)}`
-              : `${nodes.length} accounts · ${edges.length} edges (click an arc to inspect)`}
+              : `${visibleNodes.length} accounts · ${visibleEdges.length} links (click node or arc)`}
         </div>
       </div>
     </div>

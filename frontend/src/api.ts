@@ -1,6 +1,7 @@
 import type {
   AlertsResponse,
   CaseNote,
+  CsvValidation,
   DispositionStatus,
   InvestigateResponse,
   ModelsResponse,
@@ -90,6 +91,7 @@ export const api = {
       headers: string[]
       sample_rows: string[][]
       suggested_map: Record<string, string>
+      validation: CsvValidation
     }>('/api/scorer/upload', { method: 'POST', body: form })
   },
   startScorerJob: (job_id: string, col_map: Record<string, string>, top_pct: number) =>

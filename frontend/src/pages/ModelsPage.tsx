@@ -15,9 +15,24 @@ import {
 import { AlertCircle } from 'lucide-react'
 import { api, fmtCompact, fmtFixed, fmtInt } from '../api'
 import { RouteTag } from '../components/Badges'
+import { MetricHint } from '../components/MetricHint'
 import type { ModelsResponse } from '../types'
 
 type ModelTab = 'hi' | 'slices' | 'six'
+
+interface ConfusionRow {
+  name: string
+  version: string
+  rows: number
+  tp: number
+  fp: number
+  fn: number
+  tn: number
+  precision: number
+  recall: number
+  f1: number
+  threshold: number | null
+}
 
 const CURVE_SERIES: Array<{ key: string; label: string; color: string }> = [
   { key: 'xgboost_gbdt', label: 'XGBoost GBDT', color: 'var(--chart-1)' },
@@ -32,6 +47,7 @@ export function ModelsPage() {
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState<ModelTab>('six')
   const [sliceDim, setSliceDim] = useState('pay_fmt')
+  const [cmModel, setCmModel] = useState('hi_full_v2')
 
   useEffect(() => {
     let alive = true
@@ -48,7 +64,6 @@ export function ModelsPage() {
     }
   }, [])
 
-  // Merge curve arrays by shared grid supporting both [x, y] tuples and objects.
   const prData = useMemo(() => {
     if (!data?.curves) return []
     const steps = Array.from({ length: 51 }, (_, i) => i / 50)
@@ -112,9 +127,9 @@ export function ModelsPage() {
 
   if (error) {
     return (
-      <div className="callout critical">
-        <AlertCircle size={16} />
-        <div>Failed to load model lab metrics: {error}</div>
+      <div className="callout critical" role="alert">
+        <AlertCircle size={16} aria-hidden="true" />
+        <div>Failed to load model benchmarks: {error}</div>
       </div>
     )
   }
@@ -188,6 +203,51 @@ export function ModelsPage() {
       : []),
   ]
 
+  // Real Confusion Matrices from summary.json + v2_comparison_report.json
+  const confusionModels: ConfusionRow[] = []
+  if (v2Hi.full_53f_normal && v2Hi.full_53f_normal.tp !== undefined) {
+    const f = v2Hi.full_53f_normal
+    const rows = Number(f.rows ?? 6883233)
+    const tp = Number(f.tp)
+    const fp = Number(f.fp)
+    const fn = Number(f.fn)
+    confusionModels.push({
+      name: 'hi_full_v2',
+      version: 'v2 (53f)',
+      rows,
+      tp,
+      fp,
+      fn,
+      tn: f.tn !== undefined ? Number(f.tn) : rows - tp - fp - fn,
+      precision: Number(f.precision ?? 0),
+      recall: Number(f.recall ?? 0),
+      f1: Number(f.f1 ?? 0),
+      threshold: f.threshold !== undefined ? Number(f.threshold) : null,
+    })
+  }
+  data.summary.models.forEach((m) => {
+    const t = m.test_normal
+    if (!t || t.tp === undefined || t.fp === undefined || t.fn === undefined) return
+    const rows = Number(t.rows ?? 6883233)
+    const tp = Number(t.tp)
+    const fp = Number(t.fp)
+    const fn = Number(t.fn)
+    confusionModels.push({
+      name: m.model,
+      version: 'v1 (42f)',
+      rows,
+      tp,
+      fp,
+      fn,
+      tn: t.tn !== undefined ? Number(t.tn) : rows - tp - fp - fn,
+      precision: Number(t.precision ?? 0),
+      recall: Number(t.recall ?? 0),
+      f1: Number(t.f1 ?? 0),
+      threshold: t.threshold !== undefined ? Number(t.threshold) : null,
+    })
+  })
+  const activeCm = confusionModels.find((m) => m.name === cmModel) ?? confusionModels[0] ?? null
+
   const globalShapTop = data.shap_global.features.slice(0, 14).map((f) => ({
     name: f.label.length > 26 ? `${f.label.slice(0, 24)}..` : f.label,
     fullLabel: f.label,
@@ -211,13 +271,13 @@ export function ModelsPage() {
     <>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Model Lab &amp; 6-Dataset Benchmark</h1>
+          <h1 className="page-title">Models &amp; Benchmarks</h1>
           <p className="page-subtitle">
-            Complete evaluation across v1 baselines, v2 two-hop/invariant models, slice blind spots, and{' '}
-            {fmtInt(data.total_6_dataset_rows)} rows from 6 independent AML and fraud datasets.
+            Honest side-by-side evaluation across rule baselines, v1/v2 machine-learning models, confusion matrices, slice
+            blind spots, and {fmtInt(data.total_6_dataset_rows)} rows from 6 public AML and fraud datasets.
           </p>
         </div>
-        <div className="tab-bar" role="tablist" aria-label="Model Lab sections">
+        <div className="tab-bar" role="tablist" aria-label="Model benchmark sections">
           {(
             [
               { id: 'six', label: '6-Dataset Stress Test' },
@@ -225,7 +285,14 @@ export function ModelsPage() {
               { id: 'slices', label: 'Slices & Blind Spots' },
             ] as Array<{ id: ModelTab; label: string }>
           ).map((t) => (
-            <button key={t.id} type="button" className={`tab-btn ${tab === t.id ? 'active' : ''}`} onClick={() => setTab(t.id)}>
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              className={`tab-btn ${tab === t.id ? 'active' : ''}`}
+              onClick={() => setTab(t.id)}
+            >
               {tab === t.id && <span className="tab-active-pill" />}
               <span>{t.label}</span>
             </button>
@@ -233,24 +300,48 @@ export function ModelsPage() {
         </div>
       </div>
 
-      <section className="kpi-strip cols-4" aria-label="Key model upgrade highlights">
+      <section className="kpi-strip cols-4" aria-label="Model upgrade highlights">
         <div className="kpi-cell">
-          <span className="kpi-label">HI-Medium v1 -&gt; v2</span>
+          <span className="kpi-label">
+            HI-Medium v2 PR-AUC
+            <MetricHint
+              label="PR-AUC"
+              explanation="Measures how cleanly suspicious transfers rank ahead of routine transfers when laundering is rare (~0.1%). Higher is better."
+            />
+          </span>
           <span className="kpi-value accent">0.6354</span>
-          <span className="kpi-note">630.9× lift · F1 0.6475 -&gt; 0.6528</span>
+          <span className="kpi-note">630.9× lift · F1 0.6475 → 0.6528</span>
         </div>
         <div className="kpi-cell">
-          <span className="kpi-label">SAML-D Zero-Shot</span>
+          <span className="kpi-label">
+            SAML-D zero-shot
+            <MetricHint
+              label="Zero-shot transfer"
+              explanation="Score on an unseen bank dataset without retraining. Stripping simulator shortcuts raised SAML-D from 0.0465 to 0.3680."
+            />
+          </span>
           <span className="kpi-value positive">0.3680</span>
           <span className="kpi-note">Up from 0.0465 (7.9× jump)</span>
         </div>
         <div className="kpi-cell">
-          <span className="kpi-label">SAML-D Structuring</span>
+          <span className="kpi-label">
+            SAML-D Structuring
+            <MetricHint
+              label="Recall at top 1%"
+              explanation="Share of labeled Structuring transactions captured inside the riskiest 1% of alerts reviewed by analysts."
+            />
+          </span>
           <span className="kpi-value positive">76.7%</span>
           <span className="kpi-note">Top 1% recall (was 16.0%)</span>
         </div>
         <div className="kpi-cell">
-          <span className="kpi-label">BankSim Anomaly</span>
+          <span className="kpi-label">
+            BankSim anomaly
+            <MetricHint
+              label="Unsupervised anomaly lane"
+              explanation="Used when senders never receive funds (one-way card-to-merchant data). Drops dead columns before scoring with Isolation Forest."
+            />
+          </span>
           <span className="kpi-value">0.5578</span>
           <span className="kpi-note">ROC 0.9896 · drops 22 dead cols</span>
         </div>
@@ -262,8 +353,11 @@ export function ModelsPage() {
           <section className="surface-flush">
             <div className="surface-header">
               <div>
-                <h2 className="section-title">Held-Out Normal Test (Sep 14–16, 6.88M rows · 6,932 positives)</h2>
-                <p className="section-caption">Rule baseline vs linear, random forest, gradient-boosted v1, and v2 models</p>
+                <h2 className="section-title">Held-Out Normal Test (Sep 14–16 · 6.88M rows · 6,932 positives)</h2>
+                <p className="section-caption">
+                  All models trained strictly on Sep 1–11 data and tuned on Sep 12–13 validation. Hover any{' '}
+                  <strong>?</strong> icon for plain English.
+                </p>
               </div>
             </div>
             <div className="table-wrap">
@@ -272,13 +366,55 @@ export function ModelsPage() {
                   <tr>
                     <th>Model</th>
                     <th>Track</th>
-                    <th className="num">PR-AUC</th>
-                    <th className="num">Lift</th>
-                    <th className="num">ROC-AUC</th>
-                    <th className="num">F1</th>
-                    <th className="num">Precision</th>
-                    <th className="num">Recall</th>
-                    <th className="num">P@1000</th>
+                    <th className="num">
+                      PR-AUC{' '}
+                      <MetricHint
+                        label="PR-AUC"
+                        explanation="Primary ranking score on imbalanced AML data. Random guessing = 0.001."
+                      />
+                    </th>
+                    <th className="num">
+                      Lift{' '}
+                      <MetricHint
+                        label="Lift over random"
+                        explanation="How many times better PR-AUC is compared with flagging transactions randomly."
+                      />
+                    </th>
+                    <th className="num">
+                      ROC-AUC{' '}
+                      <MetricHint
+                        label="ROC-AUC"
+                        explanation="Odds a random laundering row scores higher than a random normal row. Always read alongside PR-AUC."
+                      />
+                    </th>
+                    <th className="num">
+                      F1{' '}
+                      <MetricHint
+                        label="F1 Score"
+                        explanation="Balanced summary combining Precision and Recall into a single number from 0 to 1."
+                      />
+                    </th>
+                    <th className="num">
+                      Precision{' '}
+                      <MetricHint
+                        label="Precision"
+                        explanation="Of the transactions flagged by the model, what percentage matched laundering labels."
+                      />
+                    </th>
+                    <th className="num">
+                      Recall{' '}
+                      <MetricHint
+                        label="Recall"
+                        explanation="Of all laundering transactions in the test data, what percentage the model caught."
+                      />
+                    </th>
+                    <th className="num">
+                      P@1000{' '}
+                      <MetricHint
+                        label="Precision at Top 1,000"
+                        explanation="If analysts review only the 1,000 highest-risk alerts, how many matched laundering labels."
+                      />
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -302,13 +438,86 @@ export function ModelsPage() {
             </div>
           </section>
 
+          {/* Interactive Real Confusion Matrix */}
+          {activeCm && (
+            <section className="surface" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div className="section-header" style={{ marginBottom: 0 }}>
+                <div>
+                  <h2 className="section-title">Confusion Matrix (Real Held-Out Counts)</h2>
+                  <p className="section-caption">
+                    Exact outcomes on Sep 14–16 test_normal ({fmtInt(activeCm.rows)} transactions) at each model&apos;s validation cutoff
+                  </p>
+                </div>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12.5 }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Inspect model:</span>
+                  <select
+                    className="select"
+                    value={activeCm.name}
+                    onChange={(e) => setCmModel(e.target.value)}
+                    aria-label="Select model for confusion matrix"
+                  >
+                    {confusionModels.map((m) => (
+                      <option key={m.name} value={m.name}>
+                        {m.name} ({m.version})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <div className="cm-grid" role="table" aria-label={`Confusion matrix for ${activeCm.name}`}>
+                <div className="cm-corner" />
+                <div className="cm-axis-head">Flagged by model</div>
+                <div className="cm-axis-head">Not flagged</div>
+
+                <div className="cm-axis-side">Actually laundering</div>
+                <div className="cm-cell tp">
+                  <span style={{ fontSize: 11.5, color: 'var(--positive)', fontWeight: 500 }}>True Positive (Caught)</span>
+                  <span className="kpi-value positive">{fmtInt(activeCm.tp)}</span>
+                  <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Correctly flagged for review</span>
+                </div>
+                <div className="cm-cell fn">
+                  <span style={{ fontSize: 11.5, color: 'var(--critical)', fontWeight: 500 }}>False Negative (Missed)</span>
+                  <span className="kpi-value critical">{fmtInt(activeCm.fn)}</span>
+                  <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Slipped below cutoff threshold</span>
+                </div>
+
+                <div className="cm-axis-side">Actually routine</div>
+                <div className="cm-cell fp">
+                  <span style={{ fontSize: 11.5, color: 'var(--warning)', fontWeight: 500 }}>False Positive (False alarm)</span>
+                  <span className="kpi-value" style={{ color: 'var(--warning)' }}>{fmtInt(activeCm.fp)}</span>
+                  <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Flagged but normal in labels</span>
+                </div>
+                <div className="cm-cell tn">
+                  <span style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 500 }}>True Negative (Cleared)</span>
+                  <span className="kpi-value">{fmtInt(activeCm.tn)}</span>
+                  <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Routine transfers left alone</span>
+                </div>
+              </div>
+
+              <div className="callout">
+                <AlertCircle size={15} aria-hidden="true" />
+                <span>
+                  <strong>In plain words:</strong> Of the{' '}
+                  <strong>{fmtInt(activeCm.tp + activeCm.fp)}</strong> transactions flagged by{' '}
+                  <span className="mono">{activeCm.name}</span>,{' '}
+                  <strong>{(activeCm.precision * 100).toFixed(1)}%</strong> were correctly identified as suspicious
+                  according to the evaluation labels. Of all{' '}
+                  <strong>{fmtInt(activeCm.tp + activeCm.fn)}</strong> suspicious transactions in that 3-day window, the
+                  model caught <strong>{(activeCm.recall * 100).toFixed(1)}%</strong>
+                  {activeCm.threshold !== null ? ` (cutoff ${activeCm.threshold.toFixed(4)})` : ''}.
+                </span>
+              </div>
+            </section>
+          )}
+
           {/* PR & ROC Curves */}
           <section className="grid-2">
             <div className="surface">
               <div className="section-header">
                 <div>
                   <h2 className="section-title">Precision-Recall Curves</h2>
-                  <p className="section-caption">Primary metric at 0.10% prevalence (higher &amp; further right wins)</p>
+                  <p className="section-caption">Primary metric at 0.10% prevalence (higher and further right wins)</p>
                 </div>
               </div>
               <div className="chart-box">
@@ -403,7 +612,7 @@ export function ModelsPage() {
         <>
           <section className="grid-2">
             <div className="callout positive">
-              <AlertCircle size={16} />
+              <AlertCircle size={16} aria-hidden="true" />
               <div>
                 <strong>Non-ACH Specialist (<span className="mono">hi_non_ach_v2</span>):</strong> Kept as a separate optional lane because non-ACH positives
                 sit near 0.017%. Specialist raises PR-AUC from near-zero to{' '}
@@ -412,11 +621,11 @@ export function ModelsPage() {
               </div>
             </div>
             <div className="callout warning">
-              <AlertCircle size={16} />
+              <AlertCircle size={16} aria-hidden="true" />
               <div>
                 <strong>Hub Specialist (<span className="mono">hi_hub_v2</span>) — Dropped from Routing:</strong> High-volume hubs like Bank 070 hit a hard
                 information ceiling (ROC <span className="mono">{fmtFixed(hubComp.specialist?.roc_auc ?? 0.511, 3)}</span>, 1.0× lift).
-                Excluded from active alerting to prevent false-positive explosions.
+                Excluded from active alerting to prevent false-positive spikes.
               </div>
             </div>
           </section>
@@ -425,11 +634,18 @@ export function ModelsPage() {
             <div className="surface-header">
               <div>
                 <h2 className="section-title">Performance Breakdown by Slice</h2>
-                <p className="section-caption">Exposes where headline precision comes from and which segments remain blind spots</p>
+                <p className="section-caption">Shows where headline precision comes from and which segments remain blind spots</p>
               </div>
-              <div className="tab-bar">
+              <div className="tab-bar" role="tablist" aria-label="Slice dimension">
                 {sliceKeys.map((k) => (
-                  <button key={k} type="button" className={`tab-btn ${sliceDim === k ? 'active' : ''}`} onClick={() => setSliceDim(k)}>
+                  <button
+                    key={k}
+                    type="button"
+                    role="tab"
+                    aria-selected={sliceDim === k}
+                    className={`tab-btn ${sliceDim === k ? 'active' : ''}`}
+                    onClick={() => setSliceDim(k)}
+                  >
                     {sliceDim === k && <span className="tab-active-pill" />}
                     <span>{k.replace(/_/g, ' ')}</span>
                   </button>
@@ -492,8 +708,20 @@ export function ModelsPage() {
                     <th className="num">Pos %</th>
                     <th className="num">Match</th>
                     <th className="num">1-Tx Sdr</th>
-                    <th className="num">Overlap</th>
-                    <th className="num">PSI</th>
+                    <th className="num">
+                      Overlap{' '}
+                      <MetricHint
+                        label="Sender/Receiver Overlap"
+                        explanation="Percentage of sending accounts that also appear as receivers. 0% means one-way card-to-merchant flows."
+                      />
+                    </th>
+                    <th className="num">
+                      PSI{' '}
+                      <MetricHint
+                        label="Mean Feature PSI"
+                        explanation="Measures drift vs HI-Medium without using labels. Above 1.5 indicates severe drift."
+                      />
+                    </th>
                     <th>4-Way Route</th>
                     <th className="num">Baseline ZS PR</th>
                     <th className="num">Routed ZS PR</th>
@@ -572,7 +800,7 @@ export function ModelsPage() {
           </section>
 
           <div className="callout">
-            <AlertCircle size={16} />
+            <AlertCircle size={16} aria-hidden="true" />
             <div>
               <strong>Why FinFraud5M scores near random (~0.037 vs 0.036 base):</strong> Every model (zero-shot, in-domain, and even the
               dataset&apos;s own precomputed fraud scores at PR=0.0442) confirms the labels are largely flat synthetic noise rather than a

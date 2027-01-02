@@ -41,7 +41,7 @@ from backend.db import (
     utc_now_iso,
     validate_readonly_sql,
 )
-from backend.scorer_service import MAX_UPLOAD_BYTES, launch_scoring_job, sanitize_filename, sniff_csv
+from backend.scorer_service import MAX_UPLOAD_BYTES, compute_csv_validation, launch_scoring_job, sanitize_filename, sniff_csv
 from pipeline.router import select_strategy
 
 FRONTEND_DIST = REPO_ROOT / "frontend" / "dist"
@@ -1151,6 +1151,7 @@ async def upload_csv(file: UploadFile = File(...)) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="Uploaded CSV is empty.")
 
     headers, sample_rows, suggested_map = sniff_csv(dest)
+    validation = compute_csv_validation(headers, sample_rows, suggested_map)
     now = utc_now_iso()
     con = get_sqlite()
     try:
@@ -1184,7 +1185,18 @@ async def upload_csv(file: UploadFile = File(...)) -> dict[str, Any]:
         "headers": headers,
         "sample_rows": sample_rows,
         "suggested_map": suggested_map,
+        "validation": validation,
     }
+
+
+def _safe_upload_parquet(raw_path: str | None) -> Path:
+    if not raw_path:
+        raise HTTPException(status_code=404, detail="Alert parquet file not found.")
+    candidate = Path(raw_path).resolve()
+    allowed_root = (PROCESSED_DIR / "uploads").resolve()
+    if not candidate.is_file() or not candidate.is_relative_to(allowed_root):
+        raise HTTPException(status_code=404, detail="Output file missing or outside uploads directory.")
+    return candidate
 
 
 @app.post("/api/scorer/jobs")
@@ -1219,12 +1231,11 @@ def get_job_alerts(
     job = get_upload_job(job_id)
     if not job or job["status"] != "completed":
         raise HTTPException(status_code=404, detail="Completed job alerts not available.")
-    pq_path = job["alerts_path"] if lane == "primary" else job["anomaly_path"]
-    if not pq_path or not Path(pq_path).is_file():
-        raise HTTPException(status_code=404, detail="Alert parquet file not found.")
+    pq_file = _safe_upload_parquet(job["alerts_path"] if lane == "primary" else job["anomaly_path"])
+    pq_sql = pq_file.as_posix().replace("'", "''")
     con = get_duckdb()
     try:
-        cur = con.execute(f"SELECT * FROM read_parquet('{pq_path}') LIMIT ?", [limit])
+        cur = con.execute(f"SELECT * FROM read_parquet('{pq_sql}') LIMIT ?", [limit])
         cols = [d[0] for d in cur.description]
         rows = [[_json_safe(v) for v in r] for r in cur.fetchall()]
     finally:
@@ -1237,14 +1248,13 @@ def download_job_alerts(job_id: str, lane: str = Query(default="primary", patter
     job = get_upload_job(job_id)
     if not job or job["status"] != "completed":
         raise HTTPException(status_code=404, detail="Completed job not found.")
-    pq_path = job["alerts_path"] if lane == "primary" else job["anomaly_path"]
-    if not pq_path or not Path(pq_path).is_file():
-        raise HTTPException(status_code=404, detail="Output file missing.")
+    pq_file = _safe_upload_parquet(job["alerts_path"] if lane == "primary" else job["anomaly_path"])
+    pq_sql = pq_file.as_posix().replace("'", "''")
 
     def _stream_csv():
         con = get_duckdb()
         try:
-            cur = con.execute(f"SELECT * FROM read_parquet('{pq_path}')")
+            cur = con.execute(f"SELECT * FROM read_parquet('{pq_sql}')")
             cols = [d[0] for d in cur.description]
             buf = io.StringIO()
             w = csv.writer(buf)

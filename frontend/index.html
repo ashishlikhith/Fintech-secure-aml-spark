@@ -3,15 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Meridian AML — Financial Crime Intelligence Workstation</title>
+    <title>Meridian AML — Financial Intelligence &amp; Investigation Platform</title>
     <meta
       name="description"
-      content="Full-data anti-money-laundering triage, TreeSHAP case investigation, 6-dataset stress-test benchmarking, live CSV scoring, and read-only DuckDB SQL workbench."
+      content="Meridian AML helps financial institutions uncover suspicious transaction patterns, prioritize potential risks, and investigate connected accounts with explainable machine learning."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap"
       rel="stylesheet"
     />
     <script>
@@ -20,8 +20,6 @@
           var saved = localStorage.getItem('meridian-theme');
           if (saved === 'dark' || saved === 'light') {
             document.documentElement.setAttribute('data-theme', saved);
-          } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-            document.documentElement.setAttribute('data-theme', 'dark');
           }
         } catch (e) {}
       })();

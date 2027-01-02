@@ -1,11 +1,22 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { AlertCircle, ChevronDown, ChevronUp, MessageSquare, Search } from 'lucide-react'
+import { AlertCircle, ChevronDown, ChevronUp, MessageSquare, Search, X } from 'lucide-react'
 import { api, fmtFixed, fmtUsd } from '../api'
 import { DispositionTag, RiskTag } from '../components/Badges'
-import { EgoGraph } from '../components/EgoGraph'
+import { EgoGraph, type GraphFilterMode } from '../components/EgoGraph'
+import { MetricHint } from '../components/MetricHint'
 import { ShapWaterfall } from '../components/ShapWaterfall'
-import type { DispositionStatus, InvestigateResponse } from '../types'
+import type { DispositionStatus, GraphNode, InvestigateResponse } from '../types'
+
+function buildCaseStory(data: InvestigateResponse): string {
+  const sameBank = data.tx.from_bank === data.tx.to_bank
+  const bankPhrase = sameBank ? `within bank ${data.tx.from_bank}` : `from bank ${data.tx.from_bank} to bank ${data.tx.to_bank}`
+  const topDriver = data.alert?.top_reasons?.[0]
+  const scorePhrase = data.alert
+    ? `scored ${data.alert.raw_score.toFixed(4)} (${data.alert.risk_band} band)${topDriver ? `, led by ${topDriver.label.toLowerCase()}` : ''}`
+    : 'falls outside the top 30,000 scored alert queue'
+  return `${data.tx.sender_key} sent ${fmtUsd(data.tx.amt_usd)} via ${data.tx.pay_fmt} (${data.tx.pay_curr}) to ${data.tx.receiver_key} ${bankPhrase} on ${data.tx.ts.replace('T', ' ').slice(0, 16)}. It ${scorePhrase}.`
+}
 
 export function InvestigatePage() {
   const { txId: paramTxId } = useParams<{ txId?: string }>()
@@ -24,11 +35,15 @@ export function InvestigatePage() {
   const [savingNote, setSavingNote] = useState(false)
   const [showFeatures, setShowFeatures] = useState(false)
 
+  const [graphFilter, setGraphFilter] = useState<GraphFilterMode>('all')
+  const [selectedNode, setSelectedNode] = useState<GraphNode | null>(null)
+
   useEffect(() => {
     let alive = true
     const load = async () => {
       setLoading(true)
       setError(null)
+      setSelectedNode(null)
       try {
         let targetId = paramTxId ? Number(paramTxId) : NaN
         if (!Number.isFinite(targetId)) {
@@ -94,12 +109,13 @@ export function InvestigatePage() {
             {data ? `Case Investigation · TX #${data.tx.tx_id}` : 'Case Investigation'}
           </h1>
           <p className="page-subtitle">
-            Live DuckDB 1-hop and 2-hop ego-network flow graph, exact TreeSHAP drivers, causal feature snapshot, and SQLite audit log.
+            Explore connected accounts, sender/receiver relationships, timeline context, risk explanation bars, and
+            persistent analyst case notes.
           </p>
         </div>
         <form onSubmit={handleSearch} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
-            <Search size={14} style={{ position: 'absolute', left: 10, color: 'var(--text-muted)', pointerEvents: 'none' }} />
+            <Search size={14} style={{ position: 'absolute', left: 10, color: 'var(--text-muted)', pointerEvents: 'none' }} aria-hidden="true" />
             <input
               type="text"
               className="input"
@@ -107,13 +123,14 @@ export function InvestigatePage() {
               placeholder="Jump to tx_id or account..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              aria-label="Search transaction ID or account"
             />
           </div>
           <button type="submit" className="btn">Find</button>
         </form>
       </div>
 
-      {/* Quick Search Results Strip */}
+      {/* Quick Case Picker */}
       {searchResults.length > 0 && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Quick cases:</span>
@@ -131,8 +148,8 @@ export function InvestigatePage() {
       )}
 
       {error && (
-        <div className="callout critical">
-          <AlertCircle size={16} />
+        <div className="callout critical" role="alert">
+          <AlertCircle size={16} aria-hidden="true" />
           <div>{error}</div>
         </div>
       )}
@@ -147,6 +164,15 @@ export function InvestigatePage() {
         </div>
       ) : (
         <>
+          {/* Plain-English Transaction Narrative */}
+          <div className="callout">
+            <AlertCircle size={16} aria-hidden="true" />
+            <div>
+              <strong style={{ color: 'var(--text-primary)' }}>Plain-English summary: </strong>
+              {buildCaseStory(data)}
+            </div>
+          </div>
+
           {/* Case Metadata Strip */}
           <section className="kpi-strip cols-5">
             <div className="kpi-cell">
@@ -155,21 +181,27 @@ export function InvestigatePage() {
               <span className="kpi-note">{data.tx.pay_fmt} · {data.tx.pay_curr}</span>
             </div>
             <div className="kpi-cell">
-              <span className="kpi-label">Model raw score</span>
+              <span className="kpi-label">
+                Model raw score
+                <MetricHint
+                  label="Model risk score"
+                  explanation="Higher scores indicate stronger match to laundering behavior learned from prior HI-Medium transfers."
+                />
+              </span>
               <span className="kpi-value critical">{data.alert ? fmtFixed(data.alert.raw_score, 4) : '—'}</span>
               <span className="kpi-note">{data.alert ? <RiskTag band={data.alert.risk_band} /> : 'Outside top 30k'}</span>
             </div>
             <div className="kpi-cell">
-              <span className="kpi-label">Ground-truth label</span>
+              <span className="kpi-label">Evaluation label</span>
               <span className={`kpi-value ${data.tx.label === 1 ? 'critical' : 'positive'}`}>
                 {data.tx.label === 1 ? 'Positive' : 'Normal'}
               </span>
               <span className="kpi-note">{data.tx.ts.replace('T', ' ')}</span>
             </div>
             <div className="kpi-cell">
-              <span className="kpi-label">Ego-network size</span>
+              <span className="kpi-label">Network size</span>
               <span className="kpi-value">{data.graph.nodes.length}</span>
-              <span className="kpi-note">{data.graph.edges.length} directed transfers</span>
+              <span className="kpi-note">{data.graph.edges.length} directed links</span>
             </div>
             <div className="kpi-cell">
               <span className="kpi-label">Case disposition</span>
@@ -194,29 +226,89 @@ export function InvestigatePage() {
 
           {/* Ego-Network Graph + TreeSHAP Waterfall */}
           <section className="grid-asymmetric">
-            <div className="surface">
-              <div className="section-header">
+            <div className="surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="section-header" style={{ marginBottom: 0 }}>
                 <div>
-                  <h2 className="section-title">1-Hop &amp; 2-Hop Account Flow Graph</h2>
+                  <h2 className="section-title">Connected Accounts Graph</h2>
                   <p className="section-caption">
-                    Extracted live from HI-Medium Parquet via DuckDB, bounded to the closest temporal neighbors around{' '}
-                    <span className="mono">{data.tx.sender_key}</span> &amp; <span className="mono">{data.tx.receiver_key}</span>
+                    1-hop and 2-hop transfers around <span className="mono">{data.tx.sender_key}</span> &amp;{' '}
+                    <span className="mono">{data.tx.receiver_key}</span>. Click any account node or link to inspect.
                   </p>
                 </div>
+                <div className="tab-bar" role="tablist" aria-label="Graph edge filter">
+                  {(
+                    [
+                      { id: 'all', label: 'All links' },
+                      { id: 'positive', label: 'Positive only' },
+                      { id: 'hop1', label: '1-hop only' },
+                    ] as Array<{ id: GraphFilterMode; label: string }>
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={graphFilter === f.id}
+                      className={`tab-btn ${graphFilter === f.id ? 'active' : ''}`}
+                      onClick={() => setGraphFilter(f.id)}
+                    >
+                      {graphFilter === f.id && <span className="tab-active-pill" />}
+                      <span>{f.label}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
+
               <EgoGraph
                 nodes={data.graph.nodes}
                 edges={data.graph.edges}
                 focusTxId={data.tx.tx_id}
+                filterMode={graphFilter}
+                selectedNodeId={selectedNode?.id ?? null}
+                onSelectNode={setSelectedNode}
                 onSelectEdge={(id) => navigate(`/investigate/${id}`)}
               />
+
+              {selectedNode && (
+                <div className="node-inspector" role="region" aria-label="Selected account details">
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Selected account ({selectedNode.role})</span>
+                    <span className="mono" style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{selectedNode.id}</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <div>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Bank</div>
+                      <div className="mono">{selectedNode.bank}</div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Local transfers</div>
+                      <div className="mono">{selectedNode.tx_count}</div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Local volume</div>
+                      <div className="mono">{fmtUsd(selectedNode.total_usd)}</div>
+                    </div>
+                    <span className={`tag ${selectedNode.has_positive ? 'tag-critical' : 'tag-neutral'}`}>
+                      {selectedNode.has_positive ? 'Linked positive' : 'No positive link'}
+                    </span>
+                    <button type="button" className="btn btn-sm btn-icon" onClick={() => setSelectedNode(null)} aria-label="Clear selected node">
+                      <X size={13} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="surface">
               <div className="section-header">
                 <div>
-                  <h2 className="section-title">TreeSHAP Contribution Drivers</h2>
-                  <p className="section-caption">Exact per-transaction log-odds breakdown</p>
+                  <h2 className="section-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    Risk Explanation (TreeSHAP)
+                    <MetricHint
+                      label="TreeSHAP"
+                      explanation="Exact feature-by-feature credit assignment. Oxblood bars pushed this transaction's risk score higher; muted green bars pulled it lower."
+                    />
+                  </h2>
+                  <p className="section-caption">Per-transaction log-odds contribution breakdown</p>
                 </div>
               </div>
               <ShapWaterfall reasons={data.alert?.top_reasons ?? []} />
@@ -229,7 +321,7 @@ export function InvestigatePage() {
               <div className="surface-header">
                 <div>
                   <h2 className="section-title">Temporal Neighborhood Timeline</h2>
-                  <p className="section-caption">20 temporally closest transfers touching sender or receiver</p>
+                  <p className="section-caption">20 closest transfers touching sender or receiver</p>
                 </div>
               </div>
               <div className="table-wrap">
@@ -273,7 +365,7 @@ export function InvestigatePage() {
             <div className="surface">
               <div className="section-header">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <MessageSquare size={15} strokeWidth={1.6} style={{ color: 'var(--accent)' }} />
+                  <MessageSquare size={15} strokeWidth={1.6} style={{ color: 'var(--accent)' }} aria-hidden="true" />
                   <h2 className="section-title">Analyst Case Notes</h2>
                 </div>
                 <span className="tag tag-neutral mono">{data.notes.length}</span>
@@ -293,7 +385,7 @@ export function InvestigatePage() {
                   rows={3}
                   value={noteBody}
                   onChange={(e) => setNoteBody(e.target.value)}
-                  placeholder="Record rationale, layering evidence, or SAR narrative draft..."
+                  placeholder="Record rationale, layering evidence, or review narrative..."
                   aria-label="Case note body"
                 />
                 <button type="submit" className="btn btn-primary" disabled={savingNote || !noteBody.trim()}>
@@ -336,13 +428,14 @@ export function InvestigatePage() {
               type="button"
               className="surface-header"
               style={{ width: '100%', background: 'transparent', border: 'none', textAlign: 'left' }}
+              aria-expanded={showFeatures}
               onClick={() => setShowFeatures((v) => !v)}
             >
               <div>
                 <h2 className="section-title">Causal Feature Vector Snapshot ({featureEntries.length} features)</h2>
                 <p className="section-caption">Strictly computed from prior transactions only — zero future leakage</p>
               </div>
-              {showFeatures ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+              {showFeatures ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
             </button>
             {showFeatures && (
               <div

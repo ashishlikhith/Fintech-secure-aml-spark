@@ -55,10 +55,10 @@ def sanitize_filename(name: str) -> str:
     return cleaned[:100] or "upload.csv"
 
 
-def sniff_csv(csv_path: Path, sample_limit: int = 8) -> tuple[list[str], list[list[str]], dict[str, str]]:
-    """Read header and first few rows cheaply without loading large CSVs into memory."""
+def sniff_csv(csv_path: Path, sample_limit: int = 25) -> tuple[list[str], list[list[str]], dict[str, str]]:
+    """Read header and first sample rows cheaply without loading large CSVs into memory."""
     with csv_path.open("r", encoding="utf-8", errors="replace", newline="") as f:
-        sample_bytes = f.read(8192)
+        sample_bytes = f.read(16384)
         f.seek(0)
         try:
             dialect = csv.Sniffer().sniff(sample_bytes, delimiters=",;\t|")
@@ -82,6 +82,40 @@ def sniff_csv(csv_path: Path, sample_limit: int = 8) -> tuple[list[str], list[li
                 break
             samples.append(row[: len(headers)])
     return headers, samples, suggest_column_map(headers)
+
+
+def compute_csv_validation(headers: list[str], sample_rows: list[list[str]], suggested_map: dict[str, str]) -> dict[str, Any]:
+    """Summarize real sample-level data quality for the guided CSV upload wizard."""
+    n = len(sample_rows)
+    missing_by_col: dict[str, int] = {}
+    for ci, h in enumerate(headers):
+        miss = sum(1 for r in sample_rows if ci >= len(r) or str(r[ci]).strip() == "")
+        if miss > 0:
+            missing_by_col[h] = miss
+    duplicates = [h for h in headers if "." in h and h.rsplit(".", 1)[0] in headers]
+    warnings: list[str] = []
+    if duplicates:
+        warnings.append(f"Duplicate header(s) automatically renamed: {', '.join(duplicates)}")
+    if missing_by_col:
+        top = ", ".join(f"{k} ({v}/{n})" for k, v in list(missing_by_col.items())[:4])
+        warnings.append(f"Blank values found in sample rows: {top}")
+    if "label" not in suggested_map:
+        warnings.append("No fraud/laundering label column detected — Meridian will run in unlabeled rank-budget scoring mode.")
+    required_ok = all(suggested_map.get(k) for k in ("from_acct", "to_acct", "amt_paid")) and bool(
+        suggested_map.get("ts")
+        or (suggested_map.get("date") and suggested_map.get("time"))
+        or suggested_map.get("step_hours")
+        or suggested_map.get("step_seconds")
+    )
+    return {
+        "sample_row_count": n,
+        "column_count": len(headers),
+        "duplicate_headers_renamed": duplicates,
+        "missing_by_col": missing_by_col,
+        "required_auto_matched": required_ok,
+        "has_detected_label": bool(suggested_map.get("label")),
+        "warnings": warnings,
+    }
 
 
 def suggest_column_map(headers: list[str]) -> dict[str, str]:

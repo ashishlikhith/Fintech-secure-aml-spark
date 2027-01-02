@@ -1,8 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertCircle, CheckCircle2, Download, Eye, FileSpreadsheet, Play, UploadCloud } from 'lucide-react'
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Download,
+  Eye,
+  FileSpreadsheet,
+  Play,
+  RotateCcw,
+  UploadCloud,
+} from 'lucide-react'
 import { api, fmtFixed, fmtInt, fmtUsd } from '../api'
 import { RouteTag } from '../components/Badges'
-import type { AlertItem, ScorerJob } from '../types'
+import { MetricHint } from '../components/MetricHint'
+import type { AlertItem, CsvValidation, ScorerJob } from '../types'
 
 const FIELD_DEFS: Array<{ key: string; label: string; required?: boolean; hint: string }> = [
   { key: 'from_acct', label: 'Sender Account', required: true, hint: 'Origin account / customer ID' },
@@ -21,6 +33,33 @@ const FIELD_DEFS: Array<{ key: string; label: string; required?: boolean; hint: 
   { key: 'label', label: 'Target Label (0/1)', hint: 'Leave blank for unlabeled scoring' },
 ]
 
+const WIZARD_STEPS = [
+  { num: 1, title: 'Upload CSV', sub: 'Stream up to 3 GB' },
+  { num: 2, title: 'Validate', sub: 'Quality & blanks check' },
+  { num: 3, title: 'Map & Configure', sub: 'Columns & review budget' },
+  { num: 4, title: 'Run Analysis', sub: 'Features & auto-routing' },
+  { num: 5, title: 'Review Results', sub: 'Alerts & CSV export' },
+]
+
+const STAGE_LABELS: Record<string, string> = {
+  awaiting_mapping: 'Waiting for column confirmation',
+  queued: 'Queued for processing',
+  ingesting: 'Cleaning CSV & converting currencies with DuckDB',
+  extracting_features: 'Computing backward-looking behavioral features',
+  profiling_and_routing: 'Measuring drift (PSI) and selecting safest model lane',
+  scoring: 'Scoring transactions and ranking alerts',
+  done: 'Complete — ready for review and export',
+}
+
+interface PendingUpload {
+  job_id: string
+  filename: string
+  file_size_bytes: number
+  headers: string[]
+  sample_rows: string[][]
+  validation: CsvValidation
+}
+
 function fmtBytes(bytes: number): string {
   if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(2)} GB`
   if (bytes >= 1e6) return `${(bytes / 1e6).toFixed(1)} MB`
@@ -30,17 +69,13 @@ function fmtBytes(bytes: number): string {
 
 export function ScorerPage() {
   const fileRef = useRef<HTMLInputElement | null>(null)
+  const alertRef = useRef<HTMLDivElement | null>(null)
   const [dragging, setDragging] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const [pendingUpload, setPendingUpload] = useState<{
-    job_id: string
-    filename: string
-    file_size_bytes: number
-    headers: string[]
-    sample_rows: string[][]
-  } | null>(null)
+  const [pendingUpload, setPendingUpload] = useState<PendingUpload | null>(null)
+  const [wizardStage, setWizardStage] = useState<'upload' | 'validate' | 'map'>('upload')
   const [colMap, setColMap] = useState<Record<string, string>>({})
   const [topPct, setTopPct] = useState(0.5)
 
@@ -51,6 +86,11 @@ export function ScorerPage() {
   const [showSample, setShowSample] = useState(false)
   const [sampleAlerts, setSampleAlerts] = useState<AlertItem[]>([])
   const [loadingSample, setLoadingSample] = useState(false)
+
+  const focusError = (msg: string) => {
+    setError(msg)
+    requestAnimationFrame(() => alertRef.current?.focus())
+  }
 
   const toggleSamplePreview = async () => {
     if (showSample) {
@@ -83,7 +123,6 @@ export function ScorerPage() {
     refreshJobs()
   }, [refreshJobs])
 
-  // Poll active running job cleanly.
   useEffect(() => {
     if (!activeJob || (activeJob.status !== 'queued' && activeJob.status !== 'running')) return
     const id = setInterval(async () => {
@@ -111,20 +150,29 @@ export function ScorerPage() {
       .catch(() => setLaneTable(null))
   }, [activeJob, previewLane])
 
+  const resetToUpload = () => {
+    setPendingUpload(null)
+    setActiveJob(null)
+    setWizardStage('upload')
+    setError(null)
+  }
+
   const handleFile = async (file: File) => {
     if (!file.name.toLowerCase().endsWith('.csv')) {
-      setError('Please select a .csv file.')
+      focusError('Please select a .csv file. Excel workbooks should be exported as CSV first.')
       return
     }
     setError(null)
+    setActiveJob(null)
     setUploading(true)
     try {
       const res = await api.uploadCsv(file)
       setPendingUpload(res)
       setColMap(res.suggested_map)
+      setWizardStage('validate')
       refreshJobs()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      focusError(err instanceof Error ? err.message : String(err))
     } finally {
       setUploading(false)
     }
@@ -132,6 +180,15 @@ export function ScorerPage() {
 
   const handleStartJob = async () => {
     if (!pendingUpload) return
+    const missingReq: string[] = []
+    if (!colMap.from_acct) missingReq.push('Sender Account')
+    if (!colMap.to_acct) missingReq.push('Receiver Account')
+    if (!colMap.amt_paid) missingReq.push('Amount Paid')
+    if (!colMap.ts && !colMap.step_hours && !colMap.date) missingReq.push('Timestamp, Date, or Step Hours')
+    if (missingReq.length > 0) {
+      focusError(`Please map required columns before starting analysis: ${missingReq.join(', ')}.`)
+      return
+    }
     setError(null)
     try {
       const cleanMap: Record<string, string> = {}
@@ -141,69 +198,85 @@ export function ScorerPage() {
       const job = await api.startScorerJob(pendingUpload.job_id, cleanMap, topPct)
       setActiveJob(job)
       setPendingUpload(null)
+      setWizardStage('upload')
       refreshJobs()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      focusError(err instanceof Error ? err.message : String(err))
     }
   }
+
+  const currentStep = activeJob
+    ? activeJob.status === 'completed' || activeJob.status === 'failed'
+      ? 5
+      : 4
+    : pendingUpload
+      ? wizardStage === 'validate'
+        ? 2
+        : 3
+      : 1
+
+  const missingEntries = pendingUpload
+    ? Object.entries(pendingUpload.validation?.missing_by_col ?? {}).filter(([, count]) => count > 0)
+    : []
 
   return (
     <>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Live CSV Scorer &amp; Upload Mapper</h1>
+          <h1 className="page-title">Live CSV Scorer</h1>
           <p className="page-subtitle">
-            Stream any transaction CSV (labeled or unlabeled, up to 3 GB) through DuckDB cleaning, causal feature extraction,
-            PSI drift inspection, and automated 4-way model routing.
+            Upload your own transaction CSV (with or without labels, up to 3 GB). Meridian validates data quality, maps
+            columns, checks for drift, selects the safest model lane, and outputs downloadable alert files.
           </p>
         </div>
         <div className="header-actions">
+          {(pendingUpload || activeJob) && (
+            <button type="button" className="btn" onClick={resetToUpload}>
+              <RotateCcw size={14} aria-hidden="true" />
+              New Upload
+            </button>
+          )}
           <button type="button" className={`btn ${showSample ? 'btn-primary' : ''}`} onClick={toggleSamplePreview}>
-            <Eye size={14} />
+            <Eye size={14} aria-hidden="true" />
             {showSample ? 'Hide Sample Output' : 'Preview Sample Output'}
           </button>
         </div>
       </div>
 
-      {/* Guided 3-Step Indicator */}
-      {(() => {
-        const step = activeJob?.status === 'completed' ? 3 : pendingUpload || activeJob ? 2 : 1
-        return (
-          <div className="guided-steps" aria-label="CSV scoring workflow steps">
-            <div className={`guided-step ${step === 1 ? 'active' : 'done'}`}>
-              <span className="guided-step-badge">{step > 1 ? '✓' : '1'}</span>
+      {/* 5-Step Guided Workflow Indicator */}
+      <ol className="guided-steps" style={{ listStyle: 'none', margin: 0, padding: 0 }} aria-label="CSV scoring workflow steps">
+        {WIZARD_STEPS.map((s) => {
+          const state = currentStep > s.num ? 'done' : currentStep === s.num ? 'active' : ''
+          return (
+            <li key={s.num} className={`guided-step ${state}`} aria-current={currentStep === s.num ? 'step' : undefined}>
+              <span className="guided-step-badge">{currentStep > s.num ? '✓' : s.num}</span>
               <div>
-                <div style={{ fontSize: 13 }}>Upload CSV</div>
-                <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>4 MB chunked stream · up to 3 GB</div>
+                <div style={{ fontSize: 13 }}>{s.title}</div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{s.sub}</div>
               </div>
-            </div>
-            <div className={`guided-step ${step === 2 ? 'active' : step > 2 ? 'done' : ''}`}>
-              <span className="guided-step-badge">{step > 2 ? '✓' : '2'}</span>
-              <div>
-                <div style={{ fontSize: 13 }}>Map &amp; Auto-Route</div>
-                <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Auto-detect headers + PSI drift check</div>
-              </div>
-            </div>
-            <div className={`guided-step ${step === 3 ? 'active' : ''}`}>
-              <span className="guided-step-badge">3</span>
-              <div>
-                <div style={{ fontSize: 13 }}>Review &amp; Export</div>
-                <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Primary + anomaly lane CSV downloads</div>
-              </div>
-            </div>
-          </div>
-        )
-      })()}
+            </li>
+          )
+        })}
+      </ol>
 
-      {/* Real Sample Output Preview */}
+      {error && (
+        <div ref={alertRef} tabIndex={-1} className="callout critical" role="alert">
+          <AlertCircle size={16} aria-hidden="true" />
+          <div>{error}</div>
+        </div>
+      )}
+
+      {/* Optional Sample Output Preview */}
       {showSample && (
         <section className="surface-flush">
           <div className="surface-header">
             <div>
-              <h2 className="section-title">Sample Scored Output (Top 5 Held-Out HI-Medium Alerts)</h2>
-              <p className="section-caption">Shows exact output fields, scores, and top TreeSHAP reason before you upload a CSV</p>
+              <h2 className="section-title">Sample Scored Output (Top 5 Real Evaluation Alerts)</h2>
+              <p className="section-caption">
+                Preview of the fields Meridian generates from <span className="mono">test_alerts.parquet</span> before you upload a file
+              </p>
             </div>
-            <span className="tag tag-accent mono">Real test_alerts.parquet</span>
+            <span className="tag tag-neutral mono">Sample · eval data</span>
           </div>
           <div className="table-wrap">
             {loadingSample ? (
@@ -213,12 +286,12 @@ export function ScorerPage() {
                 <thead>
                   <tr>
                     <th className="num">tx_id</th>
-                    <th>ts</th>
-                    <th>sender -&gt; receiver</th>
-                    <th>fmt</th>
-                    <th className="num">amt_usd</th>
-                    <th className="num">risk_score</th>
-                    <th>top_reason</th>
+                    <th>Timestamp</th>
+                    <th>Sender → Receiver</th>
+                    <th>Format</th>
+                    <th className="num">USD</th>
+                    <th className="num">Risk score</th>
+                    <th>Top explanation</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -226,7 +299,7 @@ export function ScorerPage() {
                     <tr key={a.tx_id}>
                       <td className="num">{a.tx_id}</td>
                       <td className="mono" style={{ fontSize: 11.5 }}>{a.ts.replace('T', ' ').slice(0, 16)}</td>
-                      <td className="mono" style={{ fontSize: 11.5 }}>{a.sender_key} -&gt; {a.receiver_key}</td>
+                      <td className="mono" style={{ fontSize: 11.5 }}>{a.sender_key} → {a.receiver_key}</td>
                       <td>{a.pay_fmt}</td>
                       <td className="num">{fmtUsd(a.amt_usd)}</td>
                       <td className="num" style={{ fontWeight: 500, color: 'var(--critical)' }}>{a.raw_score.toFixed(4)}</td>
@@ -242,15 +315,8 @@ export function ScorerPage() {
         </section>
       )}
 
-      {error && (
-        <div className="callout critical">
-          <AlertCircle size={16} />
-          <div>{error}</div>
-        </div>
-      )}
-
-      {/* Upload Dropzone */}
-      {!pendingUpload && (
+      {/* STEP 1 — Upload CSV */}
+      {currentStep === 1 && (
         <section
           className={`dropzone ${dragging ? 'dragging' : ''}`}
           onDragOver={(e) => {
@@ -267,8 +333,12 @@ export function ScorerPage() {
           onClick={() => fileRef.current?.click()}
           role="button"
           tabIndex={0}
+          aria-label="Upload a transaction CSV file"
           onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') fileRef.current?.click()
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              fileRef.current?.click()
+            }
           }}
         >
           <input
@@ -282,31 +352,147 @@ export function ScorerPage() {
               e.target.value = ''
             }}
           />
-          <UploadCloud size={28} strokeWidth={1.5} style={{ color: 'var(--accent)' }} />
-          <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--text-primary)' }}>
-            {uploading ? 'Streaming CSV to DuckDB staging...' : 'Drop a transaction CSV here, or click to browse'}
+          <UploadCloud size={30} strokeWidth={1.5} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+          <div style={{ fontSize: 16, fontWeight: 500, color: 'var(--text-primary)' }}>
+            {uploading ? 'Streaming CSV into local DuckDB staging...' : 'Drop a transaction CSV here, or click to browse'}
           </div>
-          <div style={{ fontSize: 12.5, color: 'var(--text-muted)', maxWidth: '58ch' }}>
-            Supports up to 3 GB via 4 MB chunked streaming. Auto-detects IBM AMLSim, SAML-D, PaySim, BankSim, Sparkov, or
-            custom banking exports. Unlabeled datasets produce rank-budgeted alerts.
+          <div style={{ fontSize: 13, color: 'var(--text-muted)', maxWidth: '60ch', lineHeight: 1.55 }}>
+            Files stay on your machine. Supports up to 3 GB via 4 MB chunked streaming and recognizes IBM AMLSim, SAML-D,
+            PaySim, BankSim, Sparkov, or custom banking exports. Unlabeled datasets are fully supported.
           </div>
         </section>
       )}
 
-      {/* Column Mapping Step */}
-      {pendingUpload && (
+      {/* STEP 2 — Validate Dataset */}
+      {pendingUpload && currentStep === 2 && (
         <section className="surface" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           <div className="section-header" style={{ marginBottom: 0 }}>
             <div>
-              <h2 className="section-title">Map Columns · {pendingUpload.filename}</h2>
+              <h2 className="section-title">Step 2 · Validation Summary — {pendingUpload.filename}</h2>
               <p className="section-caption">
-                {fmtBytes(pendingUpload.file_size_bytes)} · {pendingUpload.headers.length} columns detected (auto-mapped below)
+                Checked the first {pendingUpload.validation.sample_row_count} sample rows locally before running any model
               </p>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
-              <button type="button" className="btn" onClick={() => setPendingUpload(null)}>Cancel</button>
+              <button type="button" className="btn" onClick={resetToUpload}>Cancel</button>
+              <button type="button" className="btn btn-primary" onClick={() => setWizardStage('map')}>
+                Continue to Mapping
+                <ArrowRight size={14} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          <div className="kpi-strip cols-4">
+            <div className="kpi-cell">
+              <span className="kpi-label">File size</span>
+              <span className="kpi-value" style={{ fontSize: 20 }}>{fmtBytes(pendingUpload.file_size_bytes)}</span>
+              <span className="kpi-note">Streamed cleanly</span>
+            </div>
+            <div className="kpi-cell">
+              <span className="kpi-label">Columns detected</span>
+              <span className="kpi-value" style={{ fontSize: 20 }}>{pendingUpload.validation.column_count}</span>
+              <span className="kpi-note">
+                {pendingUpload.validation.duplicate_headers_renamed.length > 0
+                  ? `${pendingUpload.validation.duplicate_headers_renamed.length} duplicates renamed`
+                  : 'All headers unique'}
+              </span>
+            </div>
+            <div className="kpi-cell">
+              <span className="kpi-label">Required auto-match</span>
+              <span
+                className={`kpi-value ${pendingUpload.validation.required_auto_matched ? 'positive' : ''}`}
+                style={{ fontSize: 20, color: pendingUpload.validation.required_auto_matched ? undefined : 'var(--warning)' }}
+              >
+                {pendingUpload.validation.required_auto_matched ? 'Matched' : 'Review'}
+              </span>
+              <span className="kpi-note">Sender, receiver, amount, time</span>
+            </div>
+            <div className="kpi-cell">
+              <span className="kpi-label">Labels detected</span>
+              <span className="kpi-value" style={{ fontSize: 20 }}>
+                {pendingUpload.validation.has_detected_label ? 'Yes' : 'Unlabeled'}
+              </span>
+              <span className="kpi-note">
+                {pendingUpload.validation.has_detected_label ? 'Will report holdout metrics' : 'Rank-budget alert mode'}
+              </span>
+            </div>
+          </div>
+
+          {pendingUpload.validation.warnings.length > 0 ? (
+            <div className="callout warning">
+              <AlertCircle size={16} aria-hidden="true" />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <strong>Validation notes to review before mapping:</strong>
+                {pendingUpload.validation.warnings.map((w, i) => (
+                  <div key={i}>{w}</div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="callout positive">
+              <CheckCircle2 size={16} aria-hidden="true" />
+              <div>No blank cells or duplicate headers were detected in the sample rows. Proceed to confirm column mapping.</div>
+            </div>
+          )}
+
+          {missingEntries.length > 0 && (
+            <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+              <strong>Sample blanks by column:</strong>{' '}
+              {missingEntries.map(([col, cnt]) => (
+                <span key={col} className="tag tag-warning mono" style={{ marginRight: 6, marginTop: 4 }}>
+                  {col}: {cnt}
+                </span>
+              ))}
+            </div>
+          )}
+
+          <div className="surface-flush">
+            <div className="surface-header">
+              <span className="section-title">First 5 Sample Rows</span>
+              <span className="tag tag-neutral mono">{pendingUpload.headers.length} columns</span>
+            </div>
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    {pendingUpload.headers.map((h) => (
+                      <th key={h} className="mono">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {pendingUpload.sample_rows.slice(0, 5).map((r, ri) => (
+                    <tr key={ri}>
+                      {pendingUpload.headers.map((h, ci) => (
+                        <td key={h} className="mono" style={{ fontSize: 11.5 }}>{r[ci] ?? ''}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* STEP 3 — Map Columns & Configure Budget */}
+      {pendingUpload && currentStep === 3 && (
+        <section className="surface" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+          <div className="section-header" style={{ marginBottom: 0 }}>
+            <div>
+              <h2 className="section-title">Step 3 · Map Columns &amp; Configure · {pendingUpload.filename}</h2>
+              <p className="section-caption">
+                Confirm which CSV column matches each role. Leave optional fields blank if your export does not include them.
+              </p>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button type="button" className="btn" onClick={() => setWizardStage('validate')}>
+                <ArrowLeft size={14} aria-hidden="true" />
+                Back to Validation
+              </button>
               <button type="button" className="btn btn-primary" onClick={handleStartJob}>
-                <Play size={14} /> Run Routed Scoring
+                <Play size={14} aria-hidden="true" />
+                Run Analysis
               </button>
             </div>
           </div>
@@ -332,10 +518,15 @@ export function ScorerPage() {
             ))}
           </div>
 
-          {/* Rank Budget Slider */}
-          <div style={{ borderTop: '1px solid var(--border)', paddingTop: 14, maxWidth: 480, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ borderTop: '1px solid var(--border)', paddingTop: 14, maxWidth: 520, display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}>
-              <span style={{ fontWeight: 500 }}>Analyst Rank Budget (Top % Flagged)</span>
+              <span style={{ fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                Review budget (top % flagged)
+                <MetricHint
+                  label="Review budget"
+                  explanation="Controls how many highest-risk rows are saved into your downloadable alert list. For example, 0.50% flags the top 5 alerts per 1,000 rows."
+                />
+              </span>
               <span className="mono">{topPct.toFixed(2)}%</span>
             </div>
             <input
@@ -346,71 +537,54 @@ export function ScorerPage() {
               value={topPct}
               onChange={(e) => setTopPct(Number(e.target.value))}
               className="range-slider"
+              aria-label="Top percentage of transactions to flag"
             />
-          </div>
-
-          {/* Sample Rows Preview */}
-          <div className="surface-flush">
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    {pendingUpload.headers.map((h) => (
-                      <th key={h} className="mono">{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {pendingUpload.sample_rows.slice(0, 5).map((r, ri) => (
-                    <tr key={ri}>
-                      {pendingUpload.headers.map((h, ci) => (
-                        <td key={h} className="mono" style={{ fontSize: 11.5 }}>{r[ci] ?? ''}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+              Lower percentages give smaller, stricter review queues. Higher percentages cast a wider net.
+            </span>
           </div>
         </section>
       )}
 
-      {/* Active Job Progress & Results */}
+      {/* STEP 4 & STEP 5 — Active Job Progress & Results */}
       {activeJob && (
         <section className="surface" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div className="section-header" style={{ marginBottom: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <FileSpreadsheet size={16} style={{ color: 'var(--accent)' }} />
+              <FileSpreadsheet size={16} style={{ color: 'var(--accent)' }} aria-hidden="true" />
               <div>
-                <h2 className="section-title">{activeJob.filename} · Job {activeJob.job_id}</h2>
+                <h2 className="section-title">
+                  {currentStep === 4 ? 'Step 4 · Analyzing' : 'Step 5 · Results'} — {activeJob.filename}
+                </h2>
                 <p className="section-caption">
-                  Stage: <span className="mono">{activeJob.stage}</span> · {fmtBytes(activeJob.file_size_bytes)}
+                  {STAGE_LABELS[activeJob.stage] ?? activeJob.stage} · Job <span className="mono">{activeJob.job_id}</span> ·{' '}
+                  {fmtBytes(activeJob.file_size_bytes)}
                   {activeJob.rows ? ` · ${fmtInt(activeJob.rows)} cleaned rows` : ''}
                 </p>
               </div>
             </div>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               {activeJob.routing && <RouteTag route={activeJob.routing.route} />}
               {activeJob.status === 'completed' && (
                 <>
                   <a className="btn btn-sm btn-primary" href={`/api/scorer/jobs/${activeJob.job_id}/download?lane=primary`}>
-                    <Download size={13} /> Primary CSV
+                    <Download size={13} aria-hidden="true" /> Primary CSV
                   </a>
                   <a className="btn btn-sm" href={`/api/scorer/jobs/${activeJob.job_id}/download?lane=anomaly`}>
-                    <Download size={13} /> Anomaly CSV
+                    <Download size={13} aria-hidden="true" /> Anomaly CSV
                   </a>
                 </>
               )}
             </div>
           </div>
 
-          <div className="progress-track">
+          <div className="progress-track" role="progressbar" aria-valuenow={activeJob.progress_pct} aria-valuemin={0} aria-valuemax={100}>
             <div className="progress-fill" style={{ width: `${activeJob.progress_pct}%` }} />
           </div>
 
           {activeJob.status === 'failed' && activeJob.error && (
-            <div className="callout critical">
-              <AlertCircle size={16} />
+            <div className="callout critical" role="alert">
+              <AlertCircle size={16} aria-hidden="true" />
               <div>{activeJob.error}</div>
             </div>
           )}
@@ -424,7 +598,13 @@ export function ScorerPage() {
                   <span className="kpi-note">{activeJob.profile.has_labels ? 'Labeled eval mode' : 'Unlabeled scoring mode'}</span>
                 </div>
                 <div className="kpi-cell">
-                  <span className="kpi-label">Mean PSI drift</span>
+                  <span className="kpi-label">
+                    Mean PSI drift
+                    <MetricHint
+                      label="Mean PSI drift"
+                      explanation="Measures how different your file is from the HI-Medium training data. Above 1.5 triggers a safer anomaly lane."
+                    />
+                  </span>
                   <span className="kpi-value">{Number(activeJob.profile.mean_feature_psi ?? 0).toFixed(2)}</span>
                   <span className="kpi-note">Overlap {Number(activeJob.profile.sender_recv_overlap_pct ?? 0).toFixed(1)}%</span>
                 </div>
@@ -436,13 +616,13 @@ export function ScorerPage() {
                 <div className="kpi-cell">
                   <span className="kpi-label">Budgeted alerts</span>
                   <span className="kpi-value accent">{fmtInt(activeJob.alert_count)}</span>
-                  <span className="kpi-note">Top {activeJob.top_pct.toFixed(2)}% rank budget</span>
+                  <span className="kpi-note">Top {activeJob.top_pct.toFixed(2)}% review budget</span>
                 </div>
               </div>
 
               {(activeJob.routing.warnings?.length ?? 0) > 0 && (
                 <div className="callout warning">
-                  <AlertCircle size={16} />
+                  <AlertCircle size={16} aria-hidden="true" />
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                     {activeJob.routing.warnings?.map((w, i) => (
                       <div key={i}>{w}</div>
@@ -485,16 +665,27 @@ export function ScorerPage() {
                 </div>
               )}
 
-              {/* Lane Alert Preview */}
               <div className="surface-flush">
                 <div className="surface-header">
                   <h3 className="section-title">Top 50 Flagged Alerts Preview</h3>
-                  <div className="tab-bar">
-                    <button type="button" className={`tab-btn ${previewLane === 'primary' ? 'active' : ''}`} onClick={() => setPreviewLane('primary')}>
+                  <div className="tab-bar" role="tablist" aria-label="Result lane preview">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={previewLane === 'primary'}
+                      className={`tab-btn ${previewLane === 'primary' ? 'active' : ''}`}
+                      onClick={() => setPreviewLane('primary')}
+                    >
                       {previewLane === 'primary' && <span className="tab-active-pill" />}
                       <span>Primary Route</span>
                     </button>
-                    <button type="button" className={`tab-btn ${previewLane === 'anomaly' ? 'active' : ''}`} onClick={() => setPreviewLane('anomaly')}>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={previewLane === 'anomaly'}
+                      className={`tab-btn ${previewLane === 'anomaly' ? 'active' : ''}`}
+                      onClick={() => setPreviewLane('anomaly')}
+                    >
                       {previewLane === 'anomaly' && <span className="tab-active-pill" />}
                       <span>Separate Anomaly Lane</span>
                     </button>
@@ -515,7 +706,9 @@ export function ScorerPage() {
                           <tr key={ri}>
                             {r.map((val, ci) => (
                               <td key={ci} className="mono" style={{ fontSize: 12 }}>
-                                {typeof val === 'number' ? Number(val).toLocaleString(undefined, { maximumFractionDigits: 4 }) : String(val ?? '')}
+                                {typeof val === 'number'
+                                  ? Number(val).toLocaleString(undefined, { maximumFractionDigits: 4 })
+                                  : String(val ?? '')}
                               </td>
                             ))}
                           </tr>
@@ -523,7 +716,7 @@ export function ScorerPage() {
                       </tbody>
                     </table>
                   ) : (
-                    <div className="empty-state">No alert rows available.</div>
+                    <div className="empty-state">No alert rows available for this lane.</div>
                   )}
                 </div>
               </div>
@@ -536,8 +729,8 @@ export function ScorerPage() {
       <section className="surface-flush">
         <div className="surface-header">
           <div>
-            <h2 className="section-title">Recent Scoring Jobs (SQLite Persisted)</h2>
-            <p className="section-caption">Click any job to inspect its router verdict or download alerts</p>
+            <h2 className="section-title">Previous Scoring Jobs (Local SQLite History)</h2>
+            <p className="section-caption">Select any job to reopen its routing summary or download alerts</p>
           </div>
         </div>
         <div className="table-wrap">
@@ -557,12 +750,19 @@ export function ScorerPage() {
               {jobs.length === 0 ? (
                 <tr>
                   <td colSpan={7}>
-                    <div className="empty-state">No uploaded CSV jobs yet. Drop a file above to run the full 4-way router.</div>
+                    <div className="empty-state">No uploaded CSV jobs yet. Drop a file above to run the 5-step guided check.</div>
                   </td>
                 </tr>
               ) : (
                 jobs.map((j) => (
-                  <tr key={j.job_id} className="clickable" onClick={() => setActiveJob(j)}>
+                  <tr
+                    key={j.job_id}
+                    className="clickable"
+                    onClick={() => {
+                      setPendingUpload(null)
+                      setActiveJob(j)
+                    }}
+                  >
                     <td className="mono">{j.job_id}</td>
                     <td style={{ fontWeight: 500 }}>{j.filename}</td>
                     <td className="num">{fmtBytes(j.file_size_bytes)}</td>
@@ -578,7 +778,7 @@ export function ScorerPage() {
                               : 'tag-accent'
                         }`}
                       >
-                        {j.status === 'completed' && <CheckCircle2 size={12} style={{ marginRight: 4 }} />}
+                        {j.status === 'completed' && <CheckCircle2 size={12} style={{ marginRight: 4 }} aria-hidden="true" />}
                         {j.status}
                       </span>
                     </td>

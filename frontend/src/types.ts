@@ -48,7 +48,16 @@ export interface OverviewResponse {
   dataset: string
   summary: Record<string, number | string>
   audit: Record<string, number | string>
-  splits: Array<{ name?: string; window?: string; rows?: number; positives?: number; prevalence?: number }>
+  splits: Array<{
+    split?: string
+    name?: string
+    window?: string
+    transactions?: number
+    rows?: number
+    positives?: number
+    rate?: number
+    prevalence?: number
+  }>
   total_6_dataset_rows: number
   dataset_count: number
   alert_queue_size: number
@@ -328,4 +337,14 @@ export interface ScorerJob {
   error: string | null
   created_at: string
   updated_at: string
+}
+
+export interface CsvValidation {
+  sample_row_count: number
+  column_count: number
+  duplicate_headers_renamed: string[]
+  missing_by_col: Record<string, number>
+  required_auto_matched: boolean
+  has_detected_label: boolean
+  warnings: string[]
 }

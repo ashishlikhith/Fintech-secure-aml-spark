@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   Activity,
   AlertTriangle,
+  ArrowLeft,
   BookOpen,
   Database,
   FileSpreadsheet,
@@ -23,27 +24,27 @@ interface NavEntry {
   label: string
   icon: typeof Activity
   badge?: string
-  group: 'Discover' | 'Workbench'
+  group: 'Overview & Data' | 'Investigation' | 'Transparency'
 }
 
 const NAV_ITEMS: NavEntry[] = [
-  { to: '/', label: 'Home & Proof', icon: Activity, group: 'Discover' },
-  { to: '/models', label: 'Models & Benchmarks', icon: TrendingUp, badge: '6 ds', group: 'Discover' },
-  { to: '/scorer', label: 'Live CSV Scorer', icon: FileSpreadsheet, badge: '3 GB', group: 'Workbench' },
-  { to: '/alerts', label: 'Alert Triage', icon: AlertTriangle, badge: '30k', group: 'Workbench' },
-  { to: '/investigate', label: 'Case Investigation', icon: GitBranch, group: 'Workbench' },
-  { to: '/sql', label: 'SQL Explorer', icon: Database, group: 'Workbench' },
-  { to: '/methodology', label: 'Methodology', icon: BookOpen, group: 'Workbench' },
+  { to: '/overview', label: 'Home & Proof', icon: Activity, group: 'Overview & Data' },
+  { to: '/models', label: 'Models & Benchmarks', icon: TrendingUp, badge: '6 ds', group: 'Overview & Data' },
+  { to: '/scorer', label: 'Live CSV Scorer', icon: FileSpreadsheet, badge: '3 GB', group: 'Overview & Data' },
+  { to: '/alerts', label: 'Alert Triage', icon: AlertTriangle, badge: '30k', group: 'Investigation' },
+  { to: '/investigate', label: 'Case Investigation', icon: GitBranch, group: 'Investigation' },
+  { to: '/sql', label: 'SQL Explorer', icon: Database, group: 'Transparency' },
+  { to: '/methodology', label: 'Methodology', icon: BookOpen, group: 'Transparency' },
 ]
 
 const PAGE_LABELS: Record<string, string> = {
-  '/': 'Meridian AML · Home & Proof',
-  '/alerts': 'Alert Triage Queue',
+  '/overview': 'Home & Proof',
+  '/alerts': 'Alert Triage',
   '/investigate': 'Case Investigation',
-  '/models': 'Model Lab & 6-Dataset Benchmark',
-  '/scorer': 'Live CSV Scorer & Mapper',
-  '/sql': 'Read-Only DuckDB SQL Explorer',
-  '/methodology': 'Transparency & Plain-English Guide',
+  '/models': 'Models & Benchmarks',
+  '/scorer': 'Live CSV Scorer',
+  '/sql': 'SQL Explorer',
+  '/methodology': 'Methodology',
 }
 
 interface AppShellProps {
@@ -69,29 +70,41 @@ export function AppShell({ theme, onToggleTheme, children }: AppShellProps) {
   }, [])
 
   const activeBase = location.pathname.startsWith('/investigate') ? '/investigate' : location.pathname
-  const crumbTitle = PAGE_LABELS[activeBase] ?? 'Workspace'
-  const groups: Array<NavEntry['group']> = ['Discover', 'Workbench']
+  const crumbTitle = PAGE_LABELS[activeBase] ?? 'Platform'
+  const groups: Array<NavEntry['group']> = ['Overview & Data', 'Investigation', 'Transparency']
 
   return (
     <div className="app-shell">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
       <ScrollProgressBar />
+
       <div
         className={`mobile-backdrop ${drawerOpen ? 'open' : ''}`}
         onClick={() => setDrawerOpen(false)}
         aria-hidden="true"
       />
 
-      <aside className={`sidebar ${drawerOpen ? 'open' : ''}`} aria-label="Primary navigation">
+      <aside className={`sidebar ${drawerOpen ? 'open' : ''}`} aria-label="Platform navigation">
         <div className="brand-mark">
-          <div className="brand-emblem" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-              <path d="M2 12L5.8 4L8.6 9.6L11.2 5.4L14 12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <div className="brand-title">Meridian AML</div>
-            <div className="brand-sub">Full-data ledger workbench</div>
-          </div>
+          <Link to="/" className="mkt-brand" aria-label="Meridian AML home">
+            <div className="brand-emblem" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path
+                  d="M2 12L5.8 4L8.6 9.6L11.2 5.4L14 12"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div className="brand-title">Meridian AML</div>
+              <div className="brand-sub">The Mineral Ledger</div>
+            </div>
+          </Link>
           <button
             type="button"
             className="mobile-menu-btn"
@@ -99,7 +112,7 @@ export function AppShell({ theme, onToggleTheme, children }: AppShellProps) {
             onClick={() => setDrawerOpen(false)}
             aria-label="Close navigation menu"
           >
-            <X size={15} strokeWidth={1.6} />
+            <X size={15} strokeWidth={1.5} />
           </button>
         </div>
 
@@ -109,14 +122,9 @@ export function AppShell({ theme, onToggleTheme, children }: AppShellProps) {
               <div className="nav-group-label">{grp}</div>
               {NAV_ITEMS.filter((item) => item.group === grp).map((item) => {
                 const Icon = item.icon
-                const isActive = item.to === '/' ? activeBase === '/' : activeBase === item.to
+                const isActive = activeBase === item.to
                 return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    className={`nav-item ${isActive ? 'active' : ''}`}
-                    end={item.to === '/'}
-                  >
+                  <NavLink key={item.to} to={item.to} className={`nav-item ${isActive ? 'active' : ''}`}>
                     {isActive && (
                       <motion.div
                         layoutId="nav-active-pill"
@@ -124,7 +132,7 @@ export function AppShell({ theme, onToggleTheme, children }: AppShellProps) {
                         transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                       />
                     )}
-                    <Icon size={16} strokeWidth={1.55} />
+                    <Icon size={16} strokeWidth={1.5} aria-hidden="true" />
                     <span>{item.label}</span>
                     {item.badge && <span className="nav-badge">{item.badge}</span>}
                   </NavLink>
@@ -135,17 +143,17 @@ export function AppShell({ theme, onToggleTheme, children }: AppShellProps) {
         </nav>
 
         <div className="sidebar-footer">
-          <div className="sidebar-meta-row">
-            <span>Rows evaluated</span>
-            <span className="mono">55.2M</span>
+          <Link to="/" className="nav-item" style={{ height: 32, padding: '0 8px', fontSize: 12.5 }}>
+            <ArrowLeft size={14} strokeWidth={1.5} aria-hidden="true" />
+            <span>Back to overview site</span>
+          </Link>
+          <div className="sidebar-meta-row" style={{ padding: '4px 8px 0' }}>
+            <span>Datasets</span>
+            <span className="mono">6 (55.2M)</span>
           </div>
-          <div className="sidebar-meta-row">
-            <span>Query engine</span>
-            <span className="mono">DuckDB</span>
-          </div>
-          <div className="sidebar-meta-row">
-            <span>Palette</span>
-            <span className="mono">{theme === 'light' ? 'Cotton' : 'Obsidian'}</span>
+          <div className="sidebar-meta-row" style={{ padding: '0 8px' }}>
+            <span>Theme</span>
+            <span className="mono">{theme === 'light' ? 'Limestone' : 'Obsidian'}</span>
           </div>
         </div>
       </aside>
@@ -158,12 +166,13 @@ export function AppShell({ theme, onToggleTheme, children }: AppShellProps) {
               className="mobile-menu-btn"
               onClick={() => setDrawerOpen((v) => !v)}
               aria-label="Open navigation menu"
+              aria-expanded={drawerOpen}
             >
-              <Menu size={17} strokeWidth={1.6} />
+              <Menu size={17} strokeWidth={1.5} />
             </button>
             <div className="topbar-title-group">
-              <span style={{ fontSize: 13.5, fontWeight: 500, color: 'var(--text-primary)' }}>{crumbTitle}</span>
-              <span className="topbar-crumb mono">HI-Medium 31.9M + 5 External</span>
+              <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--text-primary)' }}>{crumbTitle}</span>
+              <span className="topbar-crumb mono">HI-Medium 31.9M + 5 external</span>
             </div>
           </div>
 
@@ -177,23 +186,23 @@ export function AppShell({ theme, onToggleTheme, children }: AppShellProps) {
                   background: 'var(--positive)',
                   display: 'inline-block',
                 }}
+                aria-hidden="true"
               />
-              Local DuckDB
+              DuckDB local
             </span>
             <button
               type="button"
               className="theme-toggle"
               onClick={onToggleTheme}
-              aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
-              title={theme === 'light' ? 'Switch to Obsidian Ledger (Dark)' : 'Switch to Archival Cotton (Light)'}
+              aria-label={`Switch to ${theme === 'light' ? 'Obsidian dark' : 'Limestone light'} theme`}
             >
-              {theme === 'light' ? <Moon size={14} strokeWidth={1.6} /> : <Sun size={14} strokeWidth={1.6} />}
-              <span>{theme === 'light' ? 'Obsidian' : 'Cotton'}</span>
+              {theme === 'light' ? <Moon size={14} strokeWidth={1.5} aria-hidden="true" /> : <Sun size={14} strokeWidth={1.5} aria-hidden="true" />}
+              <span>{theme === 'light' ? 'Obsidian' : 'Limestone'}</span>
             </button>
           </div>
         </header>
 
-        <main className="page-content">
+        <main id="main-content" className="page-content">
           <ErrorBoundary resetKey={location.pathname}>
             <AnimatePresence mode="wait">
               <motion.div

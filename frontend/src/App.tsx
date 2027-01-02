@@ -4,6 +4,7 @@ import { MotionConfig } from 'framer-motion'
 import { AppShell } from './components/AppShell'
 import { AlertsPage } from './pages/AlertsPage'
 import { InvestigatePage } from './pages/InvestigatePage'
+import { LandingPage } from './pages/LandingPage'
 import { MethodologyPage } from './pages/MethodologyPage'
 import { ModelsPage } from './pages/ModelsPage'
 import { OverviewPage } from './pages/OverviewPage'
@@ -36,19 +37,74 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <BrowserRouter>
-        <AppShell theme={theme} onToggleTheme={toggleTheme}>
-          <Routes>
-            <Route path="/" element={<OverviewPage />} />
-            <Route path="/alerts" element={<AlertsPage />} />
-            <Route path="/investigate" element={<InvestigatePage />} />
-            <Route path="/investigate/:txId" element={<InvestigatePage />} />
-            <Route path="/models" element={<ModelsPage />} />
-            <Route path="/scorer" element={<ScorerPage />} />
-            <Route path="/sql" element={<SqlPage />} />
-            <Route path="/methodology" element={<MethodologyPage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </AppShell>
+        <Routes>
+          <Route path="/" element={<LandingPage theme={theme} onToggleTheme={toggleTheme} />} />
+          <Route
+            path="/overview"
+            element={
+              <AppShell theme={theme} onToggleTheme={toggleTheme}>
+                <OverviewPage />
+              </AppShell>
+            }
+          />
+          <Route
+            path="/alerts"
+            element={
+              <AppShell theme={theme} onToggleTheme={toggleTheme}>
+                <AlertsPage />
+              </AppShell>
+            }
+          />
+          <Route
+            path="/investigate"
+            element={
+              <AppShell theme={theme} onToggleTheme={toggleTheme}>
+                <InvestigatePage />
+              </AppShell>
+            }
+          />
+          <Route
+            path="/investigate/:txId"
+            element={
+              <AppShell theme={theme} onToggleTheme={toggleTheme}>
+                <InvestigatePage />
+              </AppShell>
+            }
+          />
+          <Route
+            path="/models"
+            element={
+              <AppShell theme={theme} onToggleTheme={toggleTheme}>
+                <ModelsPage />
+              </AppShell>
+            }
+          />
+          <Route
+            path="/scorer"
+            element={
+              <AppShell theme={theme} onToggleTheme={toggleTheme}>
+                <ScorerPage />
+              </AppShell>
+            }
+          />
+          <Route
+            path="/sql"
+            element={
+              <AppShell theme={theme} onToggleTheme={toggleTheme}>
+                <SqlPage />
+              </AppShell>
+            }
+          />
+          <Route
+            path="/methodology"
+            element={
+              <AppShell theme={theme} onToggleTheme={toggleTheme}>
+                <MethodologyPage />
+              </AppShell>
+            }
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
       </BrowserRouter>
     </MotionConfig>
   )
